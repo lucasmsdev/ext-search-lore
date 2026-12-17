@@ -1,0 +1,145 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { getSettings } from '../shared/settings.js';
+import { cacheKey, readCache, writeCache, clearCache } from './cache.js';
+import { collectContext } from './collect-context.js';
+import { researchLore, testApiKey, LoreError } from './lore-agent.js';
+
+const PORT_NAME = 'lore';
+const KEEPALIVE_MS = 20_000;
+
+// Same token opened in two tabs shares one research job (and one bill).
+const runningJobs = new Map();
+
+function friendlyError(error) {
+  if (error instanceof LoreError) return error.message;
+  if (error instanceof Anthropic.AuthenticationError) return 'Chave da API inválida. Confira nas configurações.';
+  if (error instanceof Anthropic.PaymentRequiredError) return 'Sem créditos na conta da API da Anthropic.';
+  if (error instanceof Anthropic.PermissionDeniedError) return 'Sua chave não tem acesso a esse modelo ou ferramenta.';
+  if (error instanceof Anthropic.NotFoundError) return 'Modelo não encontrado. Escolha outro nas configurações.';
+  if (error instanceof Anthropic.RateLimitError) return 'Limite de uso da API atingido. Tente de novo em alguns segundos.';
+  if (error instanceof Anthropic.BadRequestError) return `A API recusou o pedido: ${error.message}`;
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return 'A pesquisa demorou demais. Tente atualizar.';
+  if (error instanceof Anthropic.APIConnectionError) return 'Sem conexão com a API da Anthropic.';
+  if (error instanceof Anthropic.APIError) return `Erro da API (${error.status ?? '?'}): ${error.message}`;
+  console.error('[lore] unexpected error', error);
+  return 'Algo deu errado ao pesquisar a lore.';
+}
+
+// MV3 service workers sleep after ~30s idle; an extension API call resets that timer.
+function keepAlive() {
+  const timer = setInterval(() => chrome.runtime.getPlatformInfo(), KEEPALIVE_MS);
+  return () => clearInterval(timer);
+}
+
+async function runJob(page, settings, notifyStep) {
+  const stopKeepAlive = keepAlive();
+  try {
+    const context = await collectContext(page, notifyStep);
+    const { report, usage, model } = await researchLore({ context, settings, onStep: notifyStep });
+    const result = {
+      report,
+      usage,
+      model,
+      token: {
+        name: context.name,
+        symbol: context.symbol,
+        chain: context.chain,
+        imageUrl: context.token?.imageUrl || null,
+        marketCap: context.token?.marketCap ?? null,
+        pairCreatedAt: context.token?.pairCreatedAt || context.pumpFun?.createdAt || null,
+      },
+      twitter: context.twitter.map(({ kind, url, handle }) => ({ kind, url, handle: handle || null })),
+      relatedTokens: context.relatedTokens.map((t) => ({
+        name: t.name,
+        symbol: t.symbol,
+        chain: t.chain,
+        marketCap: t.marketCap,
+        pairCreatedAt: t.pairCreatedAt,
+        url: t.dexscreenerUrl,
+      })),
+    };
+    await writeCache(cacheKey(page), result);
+    return result;
+  } finally {
+    stopKeepAlive();
+  }
+}
+
+async function handleAnalyze(port, { page, force }) {
+  const send = (message) => {
+    try {
+      port.postMessage(message);
+    } catch {
+      // Tab closed or navigated away: nothing left to update.
+    }
+  };
+
+  const settings = await getSettings();
+  if (!settings.apiKey) {
+    send({ type: 'needs-setup' });
+    return;
+  }
+
+  const key = cacheKey(page);
+  if (!force) {
+    const cached = await readCache(key, settings.cacheHours);
+    if (cached) {
+      send({ type: 'result', result: cached, fromCache: true });
+      return;
+    }
+  }
+
+  let job = runningJobs.get(key);
+  if (!job || force) {
+    const listeners = new Set();
+    const notifyStep = (text) => listeners.forEach((listener) => listener(text));
+    job = { listeners, promise: runJob(page, settings, notifyStep) };
+    runningJobs.set(key, job);
+    job.promise.finally(() => runningJobs.get(key) === job && runningJobs.delete(key)).catch(() => {});
+  }
+
+  const onStep = (text) => send({ type: 'step', text });
+  job.listeners.add(onStep);
+  port.onDisconnect.addListener(() => job.listeners.delete(onStep));
+
+  try {
+    send({ type: 'result', result: await job.promise, fromCache: false });
+  } catch (error) {
+    send({ type: 'error', message: friendlyError(error) });
+  } finally {
+    job.listeners.delete(onStep);
+  }
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== PORT_NAME) return;
+  port.onMessage.addListener((message) => {
+    if (message?.type === 'analyze') handleAnalyze(port, message);
+  });
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'open-options') {
+    chrome.runtime.openOptionsPage();
+    return false;
+  }
+  if (message?.type === 'get-ui-settings') {
+    // Content scripts only get what the page UI needs, never the API key.
+    getSettings().then(({ autoRun }) => sendResponse({ autoRun }));
+    return true;
+  }
+  if (message?.type === 'test-key') {
+    getSettings()
+      .then((settings) => testApiKey({ ...settings, ...message.settings }))
+      .then((name) => sendResponse({ ok: true, name }))
+      .catch((error) => sendResponse({ ok: false, message: friendlyError(error) }));
+    return true;
+  }
+  if (message?.type === 'clear-cache') {
+    clearCache().then((count) => sendResponse({ ok: true, count }));
+    return true;
+  }
+  return false;
+});
+
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());

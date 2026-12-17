@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Axiom Lore Finder: configurações</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header>
+        <h1>Axiom Lore Finder</h1>
+        <p class="lead">Abriu uma memecoin na Axiom? A gente acha o X anexado, procura moedas com o mesmo nome e te entrega a lore em segundos.</p>
+      </header>
+
+      <form id="settings-form" novalidate>
+        <div class="field">
+          <label for="api-key">Chave da API da Anthropic</label>
+          <div class="row">
+            <input id="api-key" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..." aria-describedby="api-key-help" />
+            <button id="toggle-key" type="button" class="ghost" aria-controls="api-key">Mostrar</button>
+          </div>
+          <small id="api-key-help">Crie em console.anthropic.com → API Keys. Fica salva só neste navegador e nunca é enviada para a página da Axiom.</small>
+        </div>
+
+        <div class="field">
+          <label for="model">Modelo</label>
+          <select id="model" name="model"></select>
+        </div>
+
+        <div class="field">
+          <label for="effort">Profundidade da análise</label>
+          <select id="effort" name="effort"></select>
+        </div>
+
+        <div class="field">
+          <label for="max-searches">Máximo de buscas na web por moeda</label>
+          <input id="max-searches" name="maxWebSearches" type="number" min="1" max="10" step="1" aria-describedby="max-searches-help" />
+          <small id="max-searches-help">Cada busca custa US$ 0,01 além dos tokens. 3 a 5 costuma bastar.</small>
+        </div>
+
+        <div class="field">
+          <label for="cache-hours">Guardar resultado por (horas)</label>
+          <input id="cache-hours" name="cacheHours" type="number" min="0" max="168" step="1" aria-describedby="cache-help" />
+          <small id="cache-help">Reabrir a mesma moeda nesse período não gasta créditos de novo.</small>
+        </div>
+
+        <label class="check">
+          <input id="auto-run" name="autoRun" type="checkbox" />
+          <span>Pesquisar automaticamente ao abrir uma moeda</span>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="primary">Salvar</button>
+          <button id="test-key" type="button" class="ghost">Testar chave</button>
+          <button id="clear-cache" type="button" class="ghost">Limpar cache</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
