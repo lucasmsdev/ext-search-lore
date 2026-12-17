@@ -1,0 +1,27 @@
+{
+  "name": "axiom-lore-finder",
+  "version": "0.1.0",
+  "description": "Extensão Chrome que pesquisa e resume a lore de memecoins abertas na Axiom",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "zip": "npm run build && cd dist && zip -r ../axiom-lore-finder.zip ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasmsdev/ext-search-lore.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/lucasmsdev/ext-search-lore/issues"
+  },
+  "homepage": "https://github.com/lucasmsdev/ext-search-lore#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}

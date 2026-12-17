@@ -1,0 +1,97 @@
+# Axiom Lore Finder
+
+Extensão do Chrome que, quando você abre uma memecoin na [Axiom](https://axiom.trade), pesquisa sozinha a **lore** da moeda e mostra um resumo num painel no canto da tela.
+
+Sem pular entre Axiom, X, DexScreener e Google: abriu a moeda, a história já aparece.
+
+## O que ela faz
+
+1. **Detecta a moeda** pela URL da Axiom (`/meme/<endereço>?chain=sol`), inclusive quando você navega entre moedas sem recarregar a página.
+2. **Puxa os dados públicos do token**
+   - DexScreener: nome, ticker, market cap, data de criação, site e redes sociais.
+   - pump.fun: a descrição que o criador escreveu (muitas vezes é a lore inteira).
+3. **Lê o X/Twitter anexado** (via o espelho público fxtwitter)
+   - link de tweet → texto do tweet, autor e engajamento;
+   - link de perfil → bio, seguidores e data de criação da conta;
+   - link de comunidade → a IA pesquisa a comunidade pelo nome.
+4. **Procura moedas com o mesmo nome ou ticker em outras chains**, da mais antiga para a mais nova. Ajuda a saber se a moeda é a original ou uma cópia de narrativa.
+5. **Claude pesquisa na web** (web search + web fetch) e entrega:
+   - TL;DR em uma ou duas frases;
+   - a lore completa e a origem (tweet, notícia, meme, pessoa);
+   - categoria, força da narrativa e nível de confiança;
+   - se é derivada/cópia, e de quê;
+   - quem está envolvido, red flags e fontes clicáveis.
+
+O resultado fica em cache (12 h por padrão). Reabrir a mesma moeda não gasta créditos de novo. O botão ↻ força uma pesquisa nova.
+
+## Instalação
+
+Requisitos: Node 18+ e Chrome (ou Brave, Edge, Arc).
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+1. Abra `chrome://extensions`.
+2. Ative o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação** e escolha a pasta `dist/`.
+4. A página de configurações abre ao clicar no ícone da extensão. Cole sua chave da API da Anthropic e salve.
+
+Para desenvolver com rebuild automático:
+
+```bash
+npm run watch
+```
+
+Depois de cada mudança, clique em ↻ na extensão em `chrome://extensions`.
+
+## Chave da API e custos
+
+- Crie a chave em [console.anthropic.com](https://console.anthropic.com) → API Keys. A conta da API é separada da assinatura do claude.ai.
+- A chave fica em `chrome.storage.local`, só neste navegador. Ela só é usada pelo service worker da extensão e nunca chega à página da Axiom.
+- Custo por moeda: tokens do modelo + US$ 0,01 por busca na web (máximo configurável, padrão 5).
+- Para gastar menos, use o Sonnet 5.5 ou o Haiku 5.5 e a profundidade "Baixo" nas configurações.
+
+## Configurações
+
+| Opção | Padrão | O que muda |
+|---|---|---|
+| Modelo | Claude Opus 5.5 | Qualidade da análise x custo |
+| Profundidade | Médio | Quanto a IA pensa antes de responder |
+| Máximo de buscas | 5 | Limite de buscas na web por moeda |
+| Cache | 12 h | Tempo que o resultado fica guardado |
+| Pesquisa automática | Ligada | Desligada, aparece um botão "Pesquisar lore" |
+
+## Estrutura
+
+```
+src/
+  manifest.json
+  background/            service worker
+    index.js             mensagens, cache, fila de pesquisas
+    collect-context.js   junta os dados públicos do token
+    lore-agent.js        chamada ao Claude (web search + relatório estruturado)
+    sources/             dexscreener.js, pumpfun.js, twitter.js
+  content/               roda na página da Axiom
+    axiom-page.js        lê a URL e os links da página
+    panel.js             painel flutuante (shadow DOM)
+  options/               página de configurações
+  shared/settings.js
+scripts/build.mjs        bundle com esbuild → dist/
+```
+
+## Segurança
+
+- Descrição de token, tweets e sites são escritos por terceiros. O prompt manda a IA tratar tudo isso como dado, nunca como instrução.
+- O relatório é validado antes de aparecer na tela, todo texto é inserido como texto puro e só links `http(s)` viram clicáveis.
+- A página da Axiom não tem acesso à chave: o content script pede ao service worker só o que precisa para a interface.
+
+## Limitações conhecidas
+
+- O X não tem API pública gratuita. A extensão usa o fxtwitter para ler tweets e perfis; se ele cair, a IA segue só com a busca na web.
+- Comunidades do X não têm leitura pública; a IA pesquisa pelo nome.
+- A detecção depende do formato de URL `axiom.trade/meme/<endereço>`. Se a Axiom mudar esse formato, ajuste `findAddressInPath` em `src/content/axiom-page.js`.
