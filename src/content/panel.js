@@ -392,7 +392,7 @@ export class LorePanel {
 
     const tokens = usage ? `${Math.round((usage.inputTokens + usage.outputTokens) / 1000)}k tokens` : null;
     const when = savedAt ? timeAgo(savedAt) : 'agora';
-    this.renderFooter = () => el('div', { class: 'footer', text: [result.mode === 'fast' ? 'Resumo rápido' : 'Pesquisa completa', fromCache ? `do cache, ${when}` : null, model, tokens].filter(Boolean).join(' · ') });
+    this.renderFooter = () => el('div', { class: 'footer', text: [result.mode === 'fast' ? 'Resumo rápido' : 'Pesquisa completa', fromCache ? `do cache, ${when}` : null, model, tokens, `v${chrome.runtime.getManifest().version}`].filter(Boolean).join(' · ') });
     this.render();
   }
 }
