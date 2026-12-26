@@ -1,12 +1,12 @@
 # Axiom Lore Finder
 
-Extensão do Chrome que, quando você abre uma memecoin na [Axiom](https://axiom.trade), pesquisa sozinha a **lore** da moeda e mostra um resumo num painel no canto da tela.
+Extensão do Chrome que, quando você abre uma memecoin na [Axiom](https://axiom.trade) ou na [DexScreener](https://dexscreener.com), pesquisa sozinha a **lore** da moeda e mostra um resumo num painel no canto da tela.
 
 Sem pular entre Axiom, X, DexScreener e Google: abriu a moeda, a história já aparece.
 
 ## O que ela faz
 
-1. **Detecta a moeda** pela URL da Axiom (`/meme/<endereço>?chain=sol`), inclusive quando você navega entre moedas sem recarregar a página.
+1. **Detecta a moeda** pela URL (Axiom: `/token/<endereço>` ou `/meme/<endereço>`; DexScreener: `/<chain>/<endereço>`), inclusive quando você navega entre moedas sem recarregar a página.
 2. **Puxa os dados públicos do token**
    - DexScreener: nome, ticker, market cap, data de criação, site e redes sociais.
    - pump.fun: a descrição que o criador escreveu (muitas vezes é a lore inteira).
@@ -51,10 +51,15 @@ Depois de cada mudança, clique em ↻ na extensão em `chrome://extensions`.
 
 ## Como usar
 
-- Abra uma moeda na Axiom: o painel aparece sozinho no canto inferior direito e começa a pesquisa.
-- Clique no ícone da extensão numa moeda da Axiom para abrir o painel na hora (útil se você minimizou o painel ou desligou a pesquisa automática). Fora da Axiom, o ícone abre as configurações.
+- Abra uma moeda na Axiom ou na DexScreener: o painel aparece sozinho no canto inferior direito e começa a pesquisa.
+- Clique no ícone da extensão numa moeda para abrir o painel na hora (útil se você minimizou o painel ou desligou a pesquisa automática). Em outros sites, o ícone abre as configurações.
 - ↻ pesquisa de novo, ⚙ abre as configurações e – minimiza o painel.
 - Se o painel disser "Não achei uma moeda nesta página", mande o endereço que ele mostra: é sinal de que a Axiom usa um formato de URL que a extensão ainda não reconhece.
+
+### Conferir se está rodando
+
+- A versão aparece no título da página de configurações e no card em `chrome://extensions`.
+- Na página da moeda, aperte F12 → aba **Console**: deve aparecer `[Lore Finder] v… ativo em …`. Se não aparecer, a extensão não carregou naquela aba: recarregue a página.
 
 ## Chave da API e custos
 
@@ -105,7 +110,7 @@ src/
     lore-agent.js        chamada ao Claude (web search + relatório estruturado)
     sources/             dexscreener.js, pumpfun.js, twitter.js
   content/               roda na página da Axiom
-    axiom-page.js        lê a URL e os links da página
+    token-page.js        lê a URL e os links da página (Axiom e DexScreener)
     panel.js             painel flutuante (shadow DOM)
   options/               página de configurações
   shared/settings.js
@@ -122,4 +127,4 @@ scripts/build.mjs        bundle com esbuild → dist/
 
 - O X não tem API pública gratuita. A extensão usa o fxtwitter para ler tweets e perfis; se ele cair, a IA segue só com a busca na web.
 - Comunidades do X não têm leitura pública; a IA pesquisa pelo nome.
-- A detecção depende do formato de URL `axiom.trade/meme/<endereço>`. Se a Axiom mudar esse formato, ajuste `findAddressInPath` em `src/content/axiom-page.js`.
+- A detecção depende do formato das URLs da Axiom e da DexScreener. Se mudarem, ajuste `parseAxiom` / `parseDexScreener` em `src/content/token-page.js`.

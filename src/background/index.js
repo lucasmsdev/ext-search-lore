@@ -142,17 +142,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return false;
 });
 
-const AXIOM_URL = /^https:\/\/(?:[a-z0-9-]+\.)?axiom\.trade\//i;
-const AXIOM_TAB_PATTERNS = ['https://axiom.trade/*', 'https://*.axiom.trade/*'];
+const SUPPORTED_URL = /^https:\/\/(?:[a-z0-9-]+\.)?(?:axiom\.trade|dexscreener\.com)\//i;
+const SUPPORTED_TAB_PATTERNS = ['https://axiom.trade/*', 'https://*.axiom.trade/*', 'https://dexscreener.com/*'];
 
 // Tabs opened before install or update have no content script until reload: add it now.
 async function injectContentScript(tabId) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
 }
 
-// On Axiom the icon opens the research panel; anywhere else it opens the settings.
+// On Axiom or DexScreener the icon opens the research panel; anywhere else it opens the settings.
 chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab?.id || !AXIOM_URL.test(tab.url || '')) {
+  if (!tab?.id || !SUPPORTED_URL.test(tab.url || '')) {
     chrome.runtime.openOptionsPage();
     return;
   }
@@ -167,6 +167,6 @@ chrome.action.onClicked.addListener(async (tab) => {
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   // Every install starts without a key: send the person straight to paste their own.
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) chrome.runtime.openOptionsPage();
-  const tabs = await chrome.tabs.query({ url: AXIOM_TAB_PATTERNS });
+  const tabs = await chrome.tabs.query({ url: SUPPORTED_TAB_PATTERNS });
   await Promise.allSettled(tabs.map((tab) => injectContentScript(tab.id)));
 });
