@@ -24,11 +24,18 @@ function isAddress(value) {
   return SOLANA_ADDRESS.test(value) || EVM_ADDRESS.test(value);
 }
 
-function findAddressInPath(pathname) {
-  const parts = pathname.split('/').filter(Boolean);
+const ADDRESS_PARAMS = ['address', 'token', 'pair', 'mint', 'ca'];
+
+// Known format first (/meme/<pair>), then query params, then any path segment shaped like an address.
+function findAddress(url) {
+  const parts = url.pathname.split('/').filter(Boolean);
   const memeIndex = parts.indexOf('meme');
   if (memeIndex >= 0 && isAddress(parts[memeIndex + 1] || '')) return parts[memeIndex + 1];
-  return null;
+  for (const key of ADDRESS_PARAMS) {
+    const value = url.searchParams.get(key);
+    if (value && isAddress(value)) return value;
+  }
+  return parts.find(isAddress) || null;
 }
 
 function scrapeLinks(address) {
@@ -62,11 +69,11 @@ function parseTitle(title) {
 }
 
 export function readAxiomPage() {
-  const address = findAddressInPath(location.pathname);
+  const url = new URL(location.href);
+  const address = findAddress(url);
   if (!address) return null;
 
-  const params = new URLSearchParams(location.search);
-  const chainParam = (params.get('chain') || '').toLowerCase();
+  const chainParam = (url.searchParams.get('chain') || '').toLowerCase();
   const chain = CHAIN_ALIASES[chainParam] || (SOLANA_ADDRESS.test(address) ? 'solana' : null);
   const { twitter, mintHint } = scrapeLinks(address);
 

@@ -3,7 +3,7 @@
   "name": "Axiom Lore Finder",
   "version": "0.1.0",
   "description": "Abre uma memecoin na Axiom e recebe na hora um resumo da lore: origem, Twitter, narrativa e moedas parecidas em outras chains.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
   "host_permissions": [
     "https://axiom.trade/*",
     "https://*.axiom.trade/*",
@@ -25,6 +25,6 @@
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "Axiom Lore Finder: configurações"
+    "default_title": "Lore Finder: abrir painel (na Axiom) ou configurações"
   }
 }

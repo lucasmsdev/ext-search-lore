@@ -142,9 +142,31 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return false;
 });
 
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+const AXIOM_URL = /^https:\/\/(?:[a-z0-9-]+\.)?axiom\.trade\//i;
+const AXIOM_TAB_PATTERNS = ['https://axiom.trade/*', 'https://*.axiom.trade/*'];
 
-// Every install starts without a key: send the person straight to paste their own.
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+// Tabs opened before install or update have no content script until reload: add it now.
+async function injectContentScript(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+}
+
+// On Axiom the icon opens the research panel; anywhere else it opens the settings.
+chrome.action.onClicked.addListener(async (tab) => {
+  if (!tab?.id || !AXIOM_URL.test(tab.url || '')) {
+    chrome.runtime.openOptionsPage();
+    return;
+  }
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'show-panel' });
+  } catch {
+    await injectContentScript(tab.id);
+    await chrome.tabs.sendMessage(tab.id, { type: 'show-panel' });
+  }
+});
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // Every install starts without a key: send the person straight to paste their own.
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) chrome.runtime.openOptionsPage();
+  const tabs = await chrome.tabs.query({ url: AXIOM_TAB_PATTERNS });
+  await Promise.allSettled(tabs.map((tab) => injectContentScript(tab.id)));
 });

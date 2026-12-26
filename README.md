@@ -49,6 +49,13 @@ npm run watch
 
 Depois de cada mudança, clique em ↻ na extensão em `chrome://extensions`.
 
+## Como usar
+
+- Abra uma moeda na Axiom: o painel aparece sozinho no canto inferior direito e começa a pesquisa.
+- Clique no ícone da extensão numa moeda da Axiom para abrir o painel na hora (útil se você minimizou o painel ou desligou a pesquisa automática). Fora da Axiom, o ícone abre as configurações.
+- ↻ pesquisa de novo, ⚙ abre as configurações e – minimiza o painel.
+- Se o painel disser "Não achei uma moeda nesta página", mande o endereço que ele mostra: é sinal de que a Axiom usa um formato de URL que a extensão ainda não reconhece.
+
 ## Chave da API e custos
 
 - Crie a chave em [console.anthropic.com](https://console.anthropic.com) → API Keys. A conta da API é separada da assinatura do claude.ai.
