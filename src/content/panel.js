@@ -86,7 +86,10 @@ export class LorePanel {
   }
 
   mount() {
-    if (!this.host.isConnected) document.documentElement.append(this.host);
+    if (this.host.isConnected) return;
+    // A previous copy of the extension (before reload/update) may have left its panel behind.
+    document.getElementById(this.host.id)?.remove();
+    document.documentElement.append(this.host);
   }
 
   hide() {
@@ -165,6 +168,24 @@ export class LorePanel {
   addStep(text) {
     if (!this.busy) return;
     this.steps = [...this.steps.slice(-5), text];
+    this.render();
+  }
+
+  isVisible() {
+    return this.host.isConnected;
+  }
+
+  showNoToken(url) {
+    this.busy = false;
+    this.minimized = false;
+    this.setHeader({ name: 'Lore Finder', symbol: '', chain: null, imageUrl: null });
+    this.renderBody = () => [
+      el('p', { text: 'Não achei uma moeda nesta página. Abra uma moeda na Axiom e o painel aparece sozinho.' }),
+      el('p', { text: 'Já está numa moeda? Então copie o endereço abaixo e mande para quem mantém a extensão:' }),
+      el('p', { class: 'chip', text: url }),
+      el('button', { class: 'btn', type: 'button', text: 'Fechar', onClick: () => this.hide() }),
+    ];
+    this.renderFooter = () => null;
     this.render();
   }
 

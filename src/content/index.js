@@ -9,6 +9,8 @@ let currentKey = null;
 let currentPage = null;
 let pendingTimer = null;
 let port = null;
+// Token whose research was started on this page (idle panel or setup screen don't count).
+let analyzedKey = null;
 
 function extensionAlive() {
   return Boolean(chrome.runtime?.id);
@@ -27,6 +29,7 @@ function closePort() {
 function analyze({ force = false } = {}) {
   if (!currentPage || !extensionAlive()) return;
   closePort();
+  analyzedKey = currentKey;
   // Re-read the page so links that rendered late are included.
   const page = readAxiomPage() || currentPage;
   panel.showLoading(page);
@@ -37,6 +40,7 @@ function analyze({ force = false } = {}) {
     if (port !== activePort) return;
     if (message.type === 'step') panel.addStep(message.text);
     if (message.type === 'result') panel.showResult(message.result, message.fromCache);
+    if (message.type === 'error' || message.type === 'needs-setup') analyzedKey = null;
     if (message.type === 'error') panel.showError(message.message);
     if (message.type === 'needs-setup') panel.showSetup();
   });
@@ -74,11 +78,41 @@ function checkLocation() {
     panel.hide();
     return;
   }
-  pendingTimer = setTimeout(() => onTokenPage(page), RENDER_DELAY_MS);
+  pendingTimer = setTimeout(() => {
+    pendingTimer = null;
+    onTokenPage(page);
+  }, RENDER_DELAY_MS);
 }
 
-panel.ready.then(() => {
+// Clicking the extension icon on Axiom opens the panel and researches right away, even with auto-run off.
+function showFromIcon() {
   checkLocation();
-  setInterval(checkLocation, CHECK_INTERVAL_MS);
-  window.addEventListener('popstate', checkLocation);
-});
+  if (!currentPage) {
+    panel.showNoToken(location.href);
+    return;
+  }
+  if (analyzedKey !== currentKey || !panel.isVisible()) {
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+    analyze();
+  }
+  panel.setMinimized(false);
+}
+
+// The icon may inject this script into a tab that already has it: run only once per page.
+if (!window.__loreFinderLoaded) {
+  window.__loreFinderLoaded = true;
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== 'show-panel') return false;
+    panel.ready.then(showFromIcon);
+    sendResponse({ ok: true });
+    return false;
+  });
+
+  panel.ready.then(() => {
+    checkLocation();
+    setInterval(checkLocation, CHECK_INTERVAL_MS);
+    window.addEventListener('popstate', checkLocation);
+  });
+}
