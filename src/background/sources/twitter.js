@@ -27,13 +27,16 @@ export function parseTwitterUrl(raw) {
   return null;
 }
 
-async function getTweet(id) {
+export async function getTweet(id) {
   const data = await fetchJson(`${FXTWITTER}/i/status/${id}`);
   const tweet = data?.tweet;
   if (!tweet) return null;
   return {
     author: tweet.author ? `${tweet.author.name} (@${tweet.author.screen_name})` : null,
+    authorName: tweet.author?.name || null,
+    authorHandle: tweet.author?.screen_name || null,
     authorFollowers: tweet.author?.followers ?? null,
+    authorJoined: tweet.author?.joined || null,
     text: truncate(tweet.text, 1500),
     createdAt: tweet.created_at || null,
     likes: tweet.likes ?? null,
@@ -46,7 +49,7 @@ async function getTweet(id) {
   };
 }
 
-async function getProfile(handle) {
+export async function getProfile(handle) {
   const data = await fetchJson(`${FXTWITTER}/${handle}`);
   const user = data?.user;
   if (!user) return null;

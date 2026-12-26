@@ -83,6 +83,65 @@ function renderFigure(figure) {
   ]);
 }
 
+const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function formatPct(value) {
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+}
+
+function shortAddress(address) {
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
+function renderHolders(holders) {
+  const summary = [
+    `Top 10 carteiras: ${formatPct(holders.top10WalletsPct)}`,
+    holders.poolPct > 0 && `pool/curva: ${formatPct(holders.poolPct)}`,
+    holders.totalHolders && `${formatCount(holders.totalHolders)} holders`,
+  ].filter(Boolean).join(' · ');
+  const wallets = holders.topWallets.filter((w) => SOLANA_ADDRESS.test(w.owner));
+
+  return section('Holders', el('div', {}, [
+    el('p', { text: summary }),
+    holders.alerts.length > 0 && el('ul', { class: 'flags' }, holders.alerts.map((a) => el('li', { text: a }))),
+    wallets.length > 0 && el('ul', { class: 'related' }, wallets.map((w) => el('li', {}, [
+      safeLink(`https://solscan.io/account/${w.owner}`, shortAddress(w.owner)),
+      el('small', { text: [formatPct(w.pct), w.kind === 'creator' && 'criador', w.insider && 'insider'].filter(Boolean).join(' · ') }),
+    ]))),
+    holders.groups.length > 0 && el('small', {
+      class: 'muted',
+      text: `Carteiras ligadas: ${holders.groups.map((g) => `${g.size} com ${formatPct(g.pct)}`).join(' · ')}`,
+    }),
+    el('p', { class: 'links' }, [safeLink(holders.bubblemapsUrl, 'Mapa na Bubblemaps'), ' · ', safeLink(holders.rugcheckUrl, 'Relatório no Rugcheck')]),
+  ]));
+}
+
+function renderBigAccount(account) {
+  const followers = formatCount(account.followers);
+  const date = formatDate(account.postDate);
+  const stats = [followers && `${followers} seguidores`, date, !account.verified && 'post não conferido'].filter(Boolean).join(' · ');
+  return el('li', { class: 'figure' }, [
+    el('div', { class: 'figure-head' }, [
+      el('strong', { text: account.name }),
+      safeLink(`https://x.com/${account.handle}`, `@${account.handle}`),
+    ]),
+    account.interaction && el('span', { class: 'figure-role', text: account.interaction }),
+    stats && el('small', { text: stats }),
+    account.postText && el('small', { class: 'quote', text: `“${account.postText}”` }),
+    account.postUrl && safeLink(account.postUrl, 'Ver post'),
+  ]);
+}
+
+function renderSimilarToken(token) {
+  return el('li', { class: 'similar' }, [
+    el('div', { class: 'similar-head' }, [
+      safeLink(token.url, `${token.name} ($${token.symbol}) · ${CHAIN_LABELS[token.chain] || token.chain}`),
+      el('small', { text: [formatUsd(token.marketCap), formatDate(token.pairCreatedAt)].filter(Boolean).join(' · ') }),
+    ]),
+    token.why && el('small', { text: token.why }),
+  ]);
+}
+
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
@@ -109,6 +168,9 @@ export class LorePanel {
     this.shadow.append(this.root);
     this.minimized = false;
     this.busy = false;
+    // Holder data and the full research arrive on their own, under whatever is on screen.
+    this.holders = null;
+    this.deep = null;
     this.header = { name: 'Carregando…', symbol: '', chain: null, imageUrl: null };
     this.renderBody = () => [];
     this.renderFooter = () => null;
@@ -273,6 +335,8 @@ export class LorePanel {
   showLoading(page) {
     this.busy = true;
     this.preview = null;
+    this.holders = null;
+    this.deep = null;
     this.steps = ['Começando…'];
     this.setHeader({ name: page.titleHint?.symbol ? `$${page.titleHint.symbol}` : 'Pesquisando…', symbol: page.titleHint?.symbol || '', chain: page.chain, imageUrl: null });
     this.renderBody = () => [
@@ -280,6 +344,7 @@ export class LorePanel {
       el('ul', { class: 'steps' }, this.steps.map((step, i) =>
         el('li', {}, i === this.steps.length - 1 ? [el('span', { class: 'spinner', 'aria-hidden': 'true' }), step] : [step]),
       )),
+      this.holders && renderHolders(this.holders),
     ];
     this.renderFooter = () => null;
     this.render();
@@ -291,6 +356,51 @@ export class LorePanel {
     this.preview = tldr.trim();
     this.steps = [...this.steps.slice(-5), 'Completando o resumo…'];
     this.render();
+  }
+
+  setHolders(holders) {
+    if (!holders || !Array.isArray(holders.topWallets)) return;
+    this.holders = holders;
+    this.render();
+  }
+
+  startDeep() {
+    this.deep = { status: 'running', step: 'Começando a pesquisa completa…' };
+    this.render();
+  }
+
+  addDeepStep(text) {
+    if (!this.deepRunning()) return;
+    this.deep = { ...this.deep, step: text };
+    this.render();
+  }
+
+  deepFailed(message) {
+    this.deep = { status: 'error', message };
+    this.render();
+  }
+
+  deepRunning() {
+    return this.deep?.status === 'running';
+  }
+
+  renderDeepStatus(result) {
+    if (this.deepRunning()) {
+      return el('div', { class: 'deep-status', role: 'status' }, [
+        el('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        el('span', { text: `Pesquisa completa: ${this.deep.step}` }),
+      ]);
+    }
+    if (this.deep?.status === 'error') {
+      return el('div', { class: 'deep-error' }, [
+        el('div', { class: 'alert', role: 'alert', text: `A pesquisa completa falhou: ${this.deep.message}` }),
+        el('button', { class: 'btn btn-secondary', type: 'button', text: 'Tentar a pesquisa completa de novo', onClick: () => this.handlers.onDeep() }),
+      ]);
+    }
+    if (result.mode === 'fast') {
+      return el('button', { class: 'btn btn-secondary', type: 'button', text: 'Pesquisar a fundo (1 a 2 min)', onClick: () => this.handlers.onDeep() });
+    }
+    return null;
   }
 
   addStep(text) {
@@ -340,7 +450,11 @@ export class LorePanel {
 
   showResult(result, fromCache) {
     this.busy = false;
+    if (result.mode === 'deep') this.deep = null;
+    if (result.holders) this.holders = result.holders;
     const { report, token, twitter, relatedTokens, usage, model, savedAt } = result;
+    const bigAccounts = report.bigAccounts || [];
+    const similarTokens = report.similarTokens || [];
     this.setHeader({
       name: token.name || 'Memecoin',
       symbol: token.symbol || '',
@@ -349,24 +463,22 @@ export class LorePanel {
     });
 
     this.renderBody = () => {
-      const blocks = [el('div', { class: 'tldr', text: report.tldr })];
-
-      if (result.mode === 'fast') {
-        blocks.push(el('button', {
-          class: 'btn btn-secondary',
-          type: 'button',
-          text: 'Pesquisar a fundo (30 a 90 s)',
-          onClick: () => this.handlers.onDeep(),
-        }));
-      }
+      const blocks = [el('div', { class: 'tldr', text: report.tldr }), this.renderDeepStatus(result)];
 
       if (report.isDerivative) {
         blocks.push(el('div', { class: 'alert', text: `Derivada / cópia de: ${report.derivativeOf || 'outra narrativa já tokenizada'}` }));
       }
       if (report.lore) blocks.push(section('A lore', paragraphs(report.lore)));
       if (report.origin) blocks.push(section('Origem', el('p', { text: report.origin })));
+      if (this.holders) blocks.push(renderHolders(this.holders));
       if (report.keyFigures.length) {
         blocks.push(section('Quem está envolvido', el('ul', { class: 'figures' }, report.keyFigures.map(renderFigure))));
+      }
+      if (bigAccounts.length) {
+        blocks.push(section('Contas grandes no X', el('ul', { class: 'figures' }, bigAccounts.map(renderBigAccount))));
+      }
+      if (similarTokens.length) {
+        blocks.push(section('Moedas com ideia parecida', el('ul', { class: 'figures' }, similarTokens.map(renderSimilarToken))));
       }
       if (report.redFlags.length) {
         blocks.push(section('Red flags', el('ul', { class: 'flags' }, report.redFlags.map((f) => el('li', { text: f })))));
@@ -387,7 +499,7 @@ export class LorePanel {
       if (report.sources.length) {
         blocks.push(section('Fontes', el('ul', {}, report.sources.map((s) => el('li', {}, [safeLink(s.url, s.title)])))));
       }
-      return blocks;
+      return blocks.filter(Boolean);
     };
 
     const tokens = usage ? `${Math.round((usage.inputTokens + usage.outputTokens) / 1000)}k tokens` : null;

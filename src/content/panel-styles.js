@@ -136,6 +136,16 @@ a:hover, a:focus-visible { text-decoration: underline; outline: none; }
 .figure .figure-warn { color: #f5c46b; }
 
 .related li { display: flex; justify-content: space-between; gap: 8px; }
+.figure .quote { color: var(--text); font-style: italic; }
+.similar { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.similar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.similar small { color: var(--muted); font-size: 12px; }
+.similar-head small { white-space: nowrap; }
+.muted { color: var(--muted); font-size: 12px; }
+.deep-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.section ul + ul { margin-top: 8px; }
+.links { margin-top: 8px; font-size: 13px; }
+.deep-status { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px dashed var(--accent); border-radius: 8px; color: var(--muted); font-size: 13px; }
 .related small { color: var(--muted); white-space: nowrap; }
 
 .steps { display: flex; flex-direction: column; gap: 8px; color: var(--muted); }

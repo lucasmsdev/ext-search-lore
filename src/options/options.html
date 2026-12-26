@@ -24,9 +24,9 @@
         </div>
 
         <div class="field">
-          <label for="mode">Ao abrir uma moeda</label>
-          <select id="mode" name="mode" aria-describedby="mode-help"></select>
-          <small id="mode-help">O resumo rápido usa o Claude Haiku só com os dados da moeda (DexScreener, X anexado, moedas parecidas), sem pesquisar na web. No painel, o botão "Pesquisar a fundo" roda a pesquisa completa com as opções abaixo.</small>
+          <label for="open-mode">Ao abrir uma moeda</label>
+          <select id="open-mode" name="openMode" aria-describedby="open-mode-help"></select>
+          <small id="open-mode-help">O resumo rápido aparece em segundos: o Claude Haiku lê só os dados da moeda, sem pesquisar na web. A pesquisa completa usa as opções abaixo, busca na web, confere contas grandes do X e procura moedas com ideia parecida. Ela gasta bem mais créditos da sua chave.</small>
         </div>
 
         <h2 class="subhead">Pesquisa completa</h2>
@@ -44,7 +44,7 @@
         <div class="field">
           <label for="max-searches">Máximo de buscas na web por moeda</label>
           <input id="max-searches" name="maxWebSearches" type="number" min="1" max="10" step="1" aria-describedby="max-searches-help" />
-          <small id="max-searches-help">Cada busca custa US$ 0,01 além dos tokens. 3 a 5 costuma bastar.</small>
+          <small id="max-searches-help">Cada busca custa US$ 0,01 além dos tokens. 5 a 6 costuma bastar para a lore e as contas do X.</small>
         </div>
 
         <div class="field">
