@@ -54,37 +54,22 @@ const SITES = [
   {
     host: /(?:^|\.)axiom\.trade$/,
     parse: parseAxiom,
-    ownHandles: ['axiomexchange', 'axiomtrade', 'axiom_trade', 'axiom'],
   },
   {
     host: /(?:^|\.)dexscreener\.com$/,
     parse: parseDexScreener,
-    ownHandles: ['dexscreener'],
   },
 ];
 
-function scrapeLinks(address, ownHandles) {
-  const twitter = new Set();
-  let mintHint = null;
-
+// Only explorer and launchpad links: X links on the page also include the logged-in person's own profile.
+function findMintHint(address) {
   for (const anchor of document.querySelectorAll('a[href]')) {
-    const href = anchor.href;
-    if (/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\//i.test(href)) {
-      const handle = new URL(href).pathname.split('/').filter(Boolean)[0]?.toLowerCase();
-      if (handle && !ownHandles.includes(handle)) twitter.add(href);
-      continue;
-    }
-    if (!mintHint) {
-      for (const pattern of MINT_LINK_PATTERNS) {
-        const match = href.match(pattern);
-        if (match && match[1] !== address) {
-          mintHint = match[1];
-          break;
-        }
-      }
+    for (const pattern of MINT_LINK_PATTERNS) {
+      const match = anchor.href.match(pattern);
+      if (match && match[1] !== address) return match[1];
     }
   }
-  return { twitter: [...twitter].slice(0, 6), mintHint };
+  return null;
 }
 
 function parseTitle(title) {
@@ -99,15 +84,13 @@ export function readTokenPage() {
   const parsed = site?.parse(url);
   if (!parsed) return null;
 
-  const { twitter, mintHint } = scrapeLinks(parsed.address, site.ownHandles);
   return {
     url: location.href,
     chain: parsed.chain,
     address: parsed.address,
-    mintHint,
+    mintHint: findMintHint(parsed.address),
     title: document.title,
     titleHint: parseTitle(document.title),
-    links: { twitter },
   };
 }
 

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { getSettings } from '../shared/settings.js';
-import { cacheKey, readCache, writeCache, clearCache } from './cache.js';
+import { cacheKey, readCache, writeCache, clearCache, clearOldCache } from './cache.js';
 import { collectContext } from './collect-context.js';
 import { researchLore, testApiKey, LoreError } from './lore-agent.js';
 
@@ -193,6 +193,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  await clearOldCache();
   // Every install starts without a key: send the person straight to paste their own.
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) chrome.runtime.openOptionsPage();
   const tabs = await chrome.tabs.query({ url: SUPPORTED_TAB_PATTERNS });

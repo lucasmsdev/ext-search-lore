@@ -33,12 +33,11 @@ export async function collectContext(page, onStep) {
   const name = nameHint || pumpFun?.name || null;
   const symbol = symbolHint || pumpFun?.symbol || null;
 
-  // Without X links from DexScreener, fall back to pump.fun, then to links on the page (Axiom's own UI also links to X).
+  // Only X links registered for the token (DexScreener, then pump.fun). Links on the page are never used:
+  // they include the logged-in person's own profile.
   let twitter = dexTwitter;
-  if (!dexTwitterUrls.length) {
-    const fallbackUrls = [pumpFun?.twitter].filter(isTwitterUrl);
-    const urls = fallbackUrls.length ? fallbackUrls : page.links?.twitter || [];
-    twitter = urls.length ? await describeTwitterLinks(urls) : [];
+  if (!dexTwitterUrls.length && isTwitterUrl(pumpFun?.twitter)) {
+    twitter = await describeTwitterLinks([pumpFun.twitter]);
   }
 
   return {
@@ -51,7 +50,7 @@ export async function collectContext(page, onStep) {
     token,
     pumpFun,
     twitter,
-    websites: [...new Set([...(token?.websites || []), pumpFun?.website, ...(page.links?.websites || [])].filter(Boolean))].slice(0, 5),
+    websites: [...new Set([...(token?.websites || []), pumpFun?.website].filter(Boolean))].slice(0, 5),
     telegram: [...new Set([pumpFun?.telegram, ...(token?.socials || []).filter((s) => s.type === 'telegram').map((s) => s.url)].filter(Boolean))],
     relatedTokens,
   };
