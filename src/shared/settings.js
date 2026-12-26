@@ -11,7 +11,7 @@ export const EFFORT_OPTIONS = [
 ];
 
 export const MODE_OPTIONS = [
-  { id: 'fast', label: 'Resumo rápido (5 a 15 segundos)' },
+  { id: 'fast', label: 'Resumo rápido (cerca de 5 segundos)' },
   { id: 'deep', label: 'Pesquisa completa (30 a 90 segundos)' },
 ];
 

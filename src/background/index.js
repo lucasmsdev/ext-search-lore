@@ -51,11 +51,13 @@ function withXProfiles(keyFigures, twitter) {
   return figures.slice(0, 6);
 }
 
-async function runJob(page, settings, mode, notifyStep) {
+async function runJob(page, settings, mode, notify) {
   const stopKeepAlive = keepAlive();
+  const onStep = (text) => notify({ type: 'step', text });
+  const onPreview = (tldr) => notify({ type: 'preview', tldr });
   try {
-    const context = await collectContext(page, notifyStep);
-    const { report, usage, model } = await researchLore({ context, settings, mode, onStep: notifyStep });
+    const context = await collectContext(page, onStep);
+    const { report, usage, model } = await researchLore({ context, settings, mode, onStep, onPreview });
     report.keyFigures = withXProfiles(report.keyFigures, context.twitter);
     const result = {
       mode,
@@ -118,22 +120,22 @@ async function handleAnalyze(port, { page, force, mode: requestedMode }) {
   let job = runningJobs.get(jobKey);
   if (!job || force) {
     const listeners = new Set();
-    const notifyStep = (text) => listeners.forEach((listener) => listener(text));
-    job = { listeners, promise: runJob(page, settings, mode, notifyStep) };
+    const notify = (event) => listeners.forEach((listener) => listener(event));
+    job = { listeners, promise: runJob(page, settings, mode, notify) };
     runningJobs.set(jobKey, job);
     job.promise.finally(() => runningJobs.get(jobKey) === job && runningJobs.delete(jobKey)).catch(() => {});
   }
 
-  const onStep = (text) => send({ type: 'step', text });
-  job.listeners.add(onStep);
-  port.onDisconnect.addListener(() => job.listeners.delete(onStep));
+  const onEvent = (event) => send(event);
+  job.listeners.add(onEvent);
+  port.onDisconnect.addListener(() => job.listeners.delete(onEvent));
 
   try {
     send({ type: 'result', result: await job.promise, fromCache: false });
   } catch (error) {
     send({ type: 'error', message: friendlyError(error) });
   } finally {
-    job.listeners.delete(onStep);
+    job.listeners.delete(onEvent);
   }
 }
 
