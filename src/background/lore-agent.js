@@ -1,14 +1,24 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
+import {
+  RESEARCH_REPORT_FIELDS,
+  RESEARCH_TOOLS,
+  TOKEN_SEARCH_TOOL_NAME,
+  X_LOOKUP_TOOL_NAME,
+  createToolState,
+  resolveBigAccounts,
+  resolveSimilarTokens,
+  runResearchTool,
+} from './research-tools.js';
 
-const MAX_TURNS = 6;
+const MAX_TURNS = 10;
 
 // Quick summary: one streamed call, no web and no thinking, so the answer lands in seconds.
 const FAST_MODEL = 'claude-haiku-5-5';
 const FAST_MAX_TOKENS = 2000;
 const REPORT_TOOL_NAME = 'submit_lore_report';
 
-
+// The quick summary uses this schema as is; the full research adds big X accounts and similar tokens.
 const REPORT_TOOL = {
   name: REPORT_TOOL_NAME,
   description: 'Entrega o relatório final da lore da memecoin. Chame uma única vez, ao terminar a pesquisa.',
@@ -75,6 +85,15 @@ const REPORT_TOOL = {
   },
 };
 
+const DEEP_REPORT_TOOL = {
+  ...REPORT_TOOL,
+  input_schema: {
+    ...REPORT_TOOL.input_schema,
+    required: [...REPORT_TOOL.input_schema.required, ...Object.keys(RESEARCH_REPORT_FIELDS)],
+    properties: { ...REPORT_TOOL.input_schema.properties, ...RESEARCH_REPORT_FIELDS },
+  },
+};
+
 const INTRO = `Você é um pesquisador de memecoins que ajuda traders a entender rápido do que se trata uma moeda. Sua tarefa é descobrir a lore: a história, a piada, o evento ou a pessoa por trás do token, e por que essa narrativa atrai compradores.`;
 
 const RULES = `Regras:
@@ -91,7 +110,10 @@ Como pesquisar:
 - Use web_search para achar a origem: o tweet viral, a notícia, o meme, a pessoa ou o evento. Pesquise o nome e o ticker com termos como "memecoin" ou "token", e também o tema sem o ticker.
 - Se o X anexado for uma comunidade ou vier sem texto, pesquise pelo nome da comunidade ou do perfil.
 - relatedTokens lista moedas com o mesmo nome ou ticker em outras chains, da mais antiga para a mais nova. Se esta moeda copia uma narrativa que já existe, diga qual é a original e explique a lore dela.
-- Pare de pesquisar quando já entender a lore. Não precisa usar todas as buscas.
+- Contas grandes do X: procure posts de contas grandes (influenciadores e KOLs de cripto, fundadores, celebridades) falando desta moeda. Busque com web_search o ticker com $, o nome e o endereço do contrato, por exemplo "$TICKER" site:x.com. Mande os links de posts e perfis achados para ${X_LOOKUP_TOOL_NAME}, que devolve seguidores, data e texto de cada um. Em bigAccounts, liste só quem realmente falou desta moeda, com o link do post.
+- Moedas parecidas: escolha 2 a 4 palavras-chave do conceito da moeda (o personagem, o evento, a ideia) e use ${TOKEN_SEARCH_TOOL_NAME} para achar moedas com a mesma ideia, mesmo com outro nome ou ticker. Em similarTokens, liste as que fazem algo parecido e diga o que têm em comum.
+- holders em <token_data> traz a concentração do supply (dados do Rugcheck). Se houver alertas, cite os principais em redFlags.
+- Pare de pesquisar quando já tiver a lore, as contas grandes e as moedas parecidas. Não precisa usar todas as buscas.
 
 ${RULES}
 - Termine chamando a ferramenta ${REPORT_TOOL_NAME} uma única vez. Não escreva o relatório em texto.`;
@@ -230,7 +252,7 @@ async function quickSummary({ context, settings, onStep, onPreview }) {
     model: FAST_MODEL,
     max_tokens: FAST_MAX_TOKENS,
     thinking: { type: 'disabled' },
-    output_config: { effort: 'low', format: jsonSchemaOutputFormat(REPORT_TOOL.input_schema) },
+    output_config: { effort: 'low', format: jsonSchemaOutputFormat(REPORT_TOOL.input_schema) }, // no X accounts or similar tokens: those need the web
     system: FAST_SYSTEM_PROMPT,
     messages: [{ role: 'user', content: buildUserPrompt(context) }],
   });
@@ -280,11 +302,13 @@ export async function researchLore({ context, settings, mode = 'fast', onStep, o
   const tools = [
     { type: 'web_search_20260318', name: 'web_search', max_uses: settings.maxWebSearches },
     { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 3 },
-    REPORT_TOOL,
+    ...RESEARCH_TOOLS,
+    DEEP_REPORT_TOOL,
   ];
   const messages = [{ role: 'user', content: buildUserPrompt(context) }];
   const usage = { inputTokens: 0, outputTokens: 0 };
   const searchedSources = [];
+  const toolState = createToolState();
 
   for (let turn = 0; turn < MAX_TURNS; turn += 1) {
     onStep(turn === 0 ? 'IA pesquisando a lore a fundo…' : 'IA continuando a pesquisa…');
@@ -305,7 +329,11 @@ export async function researchLore({ context, settings, mode = 'fast', onStep, o
 
     const reportCall = response.content.find((b) => b.type === 'tool_use' && b.name === REPORT_TOOL_NAME);
     if (reportCall) {
-      return { report: normalizeReport(reportCall.input, searchedSources), usage, model: response.model };
+      onStep('Conferindo as contas do X citadas…');
+      const report = normalizeReport(reportCall.input, searchedSources);
+      report.bigAccounts = await resolveBigAccounts(reportCall.input?.bigAccounts, toolState, searchedSources);
+      report.similarTokens = resolveSimilarTokens(reportCall.input?.similarTokens, toolState);
+      return { report, usage, model: response.model };
     }
 
     messages.push({ role: 'assistant', content: response.content });
@@ -313,18 +341,15 @@ export async function researchLore({ context, settings, mode = 'fast', onStep, o
     // A long server-side search turn pauses; re-send so the server continues it.
     if (response.stop_reason === 'pause_turn') continue;
 
-    const strayToolCalls = response.content.filter((b) => b.type === 'tool_use');
+    const toolCalls = response.content.filter((b) => b.type === 'tool_use');
+    const results = await Promise.all(toolCalls.map((call) => runResearchTool(call, toolState, context, onStep)));
+    const lastChance = !toolCalls.length || turn >= MAX_TURNS - 2;
     messages.push({
       role: 'user',
       content: [
-        ...strayToolCalls.map((call) => ({
-          type: 'tool_result',
-          tool_use_id: call.id,
-          is_error: true,
-          content: 'Ferramenta indisponível.',
-        })),
-        { type: 'text', text: `Finalize agora: chame ${REPORT_TOOL_NAME} com o que você já descobriu.` },
-      ],
+        ...results,
+        lastChance && { type: 'text', text: `Finalize agora: chame ${REPORT_TOOL_NAME} com o que você já descobriu.` },
+      ].filter(Boolean),
     });
   }
 

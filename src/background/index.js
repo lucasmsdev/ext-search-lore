@@ -10,6 +10,26 @@ const KEEPALIVE_MS = 20_000;
 // Same token opened in two tabs shares one research job (and one bill).
 const runningJobs = new Map();
 
+// The full research usually starts right after the quick summary: reuse the data collected for it.
+const CONTEXT_TTL_MS = 5 * 60 * 1000;
+const HOLDERS_WAIT_MS = 1500;
+const DEEP_HOLDERS_WAIT_MS = 4000;
+const contexts = new Map();
+
+function getContext(page, onStep, fresh) {
+  const key = cacheKey(page);
+  const cached = contexts.get(key);
+  if (!fresh && cached && Date.now() - cached.at < CONTEXT_TTL_MS) return cached.promise;
+  const promise = collectContext(page, onStep);
+  contexts.set(key, { at: Date.now(), promise });
+  promise.catch(() => contexts.get(key)?.promise === promise && contexts.delete(key));
+  return promise;
+}
+
+function settleWithin(promise, ms) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+}
+
 function friendlyError(error) {
   if (error instanceof LoreError) return error.message;
   if (error instanceof Anthropic.AuthenticationError) return 'Chave da API inválida. Confira nas configurações.';
@@ -51,17 +71,22 @@ function withXProfiles(keyFigures, twitter) {
   return figures.slice(0, 6);
 }
 
-async function runJob(page, settings, mode, notify) {
+async function runJob(page, settings, mode, force, notify) {
   const stopKeepAlive = keepAlive();
   const onStep = (text) => notify({ type: 'step', text });
   const onPreview = (tldr) => notify({ type: 'preview', tldr });
   try {
-    const context = await collectContext(page, onStep);
-    const { report, usage, model } = await researchLore({ context, settings, mode, onStep, onPreview });
+    const { context, holders } = await getContext(page, onStep, force && mode === 'fast');
+    holders.then((summary) => summary && notify({ type: 'holders', holders: summary }));
+    // The full research reads holder concentration too; the quick summary skips it to stay fast.
+    const aiContext = mode === 'deep' ? { ...context, holders: await settleWithin(holders, DEEP_HOLDERS_WAIT_MS) } : context;
+    const { report, usage, model } = await researchLore({ context: aiContext, settings, mode, onStep, onPreview });
     report.keyFigures = withXProfiles(report.keyFigures, context.twitter);
+    const holderSummary = await settleWithin(holders, HOLDERS_WAIT_MS);
     const result = {
       mode,
       report,
+      holders: holderSummary,
       usage,
       model,
       token: {
@@ -84,6 +109,13 @@ async function runJob(page, settings, mode, notify) {
       })),
     };
     await writeCache(cacheKey(page), result);
+    // Rugcheck can answer after a quick summary is done: add it to the cached result when it arrives.
+    if (!holderSummary) {
+      holders.then(async (summary) => {
+        const cached = summary && (await readCache(cacheKey(page), Infinity));
+        if (cached?.mode === result.mode && !cached.holders) await writeCache(cacheKey(page), { ...cached, holders: summary });
+      });
+    }
     return result;
   } finally {
     stopKeepAlive();
@@ -105,7 +137,7 @@ async function handleAnalyze(port, { page, force, mode: requestedMode }) {
     return;
   }
 
-  const mode = requestedMode === 'deep' || requestedMode === 'fast' ? requestedMode : settings.mode;
+  const mode = requestedMode === 'deep' ? 'deep' : 'fast';
   const key = cacheKey(page);
   if (!force) {
     const cached = await readCache(key, settings.cacheHours);
@@ -121,7 +153,7 @@ async function handleAnalyze(port, { page, force, mode: requestedMode }) {
   if (!job || force) {
     const listeners = new Set();
     const notify = (event) => listeners.forEach((listener) => listener(event));
-    job = { listeners, promise: runJob(page, settings, mode, notify) };
+    job = { listeners, promise: runJob(page, settings, mode, force, notify) };
     runningJobs.set(jobKey, job);
     job.promise.finally(() => runningJobs.get(jobKey) === job && runningJobs.delete(jobKey)).catch(() => {});
   }
@@ -153,7 +185,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message?.type === 'get-ui-settings') {
     // Content scripts only get what the page UI needs, never the API key.
-    getSettings().then(({ autoRun }) => sendResponse({ autoRun }));
+    getSettings().then(({ autoRun, openMode }) => sendResponse({ autoRun, openMode }));
     return true;
   }
   if (message?.type === 'test-key') {

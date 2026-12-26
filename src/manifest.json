@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Axiom Lore Finder",
-  "version": "0.5.1",
-  "description": "Abre uma memecoin na Axiom ou na DexScreener e recebe na hora um resumo da lore: origem, Twitter, narrativa e moedas parecidas.",
+  "version": "0.6.0",
+  "description": "Abre uma memecoin na Axiom ou na DexScreener e recebe a lore, quem está envolvido, contas grandes do X, holders e moedas parecidas.",
   "permissions": ["storage", "scripting"],
   "host_permissions": [
     "https://axiom.trade/*",
@@ -11,6 +11,7 @@
     "https://api.dexscreener.com/*",
     "https://frontend-api-v3.pump.fun/*",
     "https://api.fxtwitter.com/*",
+    "https://api.rugcheck.xyz/*",
     "https://api.anthropic.com/*"
   ],
   "background": {

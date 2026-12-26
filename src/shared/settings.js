@@ -10,14 +10,16 @@ export const EFFORT_OPTIONS = [
   { id: 'high', label: 'Alto (mais completo)' },
 ];
 
-export const MODE_OPTIONS = [
-  { id: 'fast', label: 'Resumo rápido (cerca de 5 segundos)' },
-  { id: 'deep', label: 'Pesquisa completa (30 a 90 segundos)' },
+export const OPEN_MODE_OPTIONS = [
+  { id: 'auto', label: 'Resumo rápido e depois a pesquisa completa (recomendado)' },
+  { id: 'fast', label: 'Só o resumo rápido (pesquisa completa no botão)' },
+  { id: 'deep', label: 'Só a pesquisa completa (1 a 2 minutos)' },
 ];
 
 export const DEFAULT_SETTINGS = {
   apiKey: '',
-  mode: 'fast',
+  // Replaces the old "mode" setting, so earlier saved choices don't turn the automatic research off.
+  openMode: 'auto',
   model: 'claude-opus-5-5',
   effort: 'medium',
   autoRun: true,
