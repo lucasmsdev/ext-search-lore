@@ -1,4 +1,4 @@
-import { readAxiomPage, pageKey } from './axiom-page.js';
+import { readTokenPage, pageKey } from './token-page.js';
 import { LorePanel } from './panel.js';
 
 const CHECK_INTERVAL_MS = 1000;
@@ -31,7 +31,7 @@ function analyze({ force = false } = {}) {
   closePort();
   analyzedKey = currentKey;
   // Re-read the page so links that rendered late are included.
-  const page = readAxiomPage() || currentPage;
+  const page = readTokenPage() || currentPage;
   panel.showLoading(page);
 
   const activePort = chrome.runtime.connect({ name: 'lore' });
@@ -65,7 +65,9 @@ async function onTokenPage(page) {
 
 function checkLocation() {
   if (!extensionAlive()) return;
-  const page = readAxiomPage();
+  // Single-page apps sometimes re-render the whole document and drop our panel: put it back.
+  if (currentPage && panel.wantsVisible && !panel.isVisible()) panel.render();
+  const page = readTokenPage();
   const key = page ? pageKey(page) : null;
   if (key === currentKey) return;
 
@@ -102,6 +104,7 @@ function showFromIcon() {
 // The icon may inject this script into a tab that already has it: run only once per page.
 if (!window.__loreFinderLoaded) {
   window.__loreFinderLoaded = true;
+  console.info(`[Lore Finder] v${chrome.runtime.getManifest().version} ativo em ${location.hostname}`);
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type !== 'show-panel') return false;

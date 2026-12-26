@@ -72,7 +72,11 @@ export class LorePanel {
     this.handlers = { onRefresh, onRun, onOpenOptions };
     this.host = el('div', { id: 'axiom-lore-finder' });
     this.shadow = this.host.attachShadow({ mode: 'closed' });
-    this.shadow.append(el('style', { text: PANEL_CSS }));
+    // A constructed stylesheet is not blocked by the site's Content-Security-Policy, unlike a <style> tag.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(PANEL_CSS);
+    this.shadow.adoptedStyleSheets = [sheet];
+    this.wantsVisible = false;
     this.root = el('div', { class: 'root', role: 'complementary', 'aria-label': 'Lore da memecoin' });
     this.shadow.append(this.root);
     this.minimized = false;
@@ -93,6 +97,7 @@ export class LorePanel {
   }
 
   hide() {
+    this.wantsVisible = false;
     this.host.remove();
   }
 
@@ -103,6 +108,7 @@ export class LorePanel {
   }
 
   render() {
+    this.wantsVisible = true;
     this.mount();
     this.root.replaceChildren(this.minimized ? this.renderPill() : this.renderPanel());
   }
@@ -180,7 +186,7 @@ export class LorePanel {
     this.minimized = false;
     this.setHeader({ name: 'Lore Finder', symbol: '', chain: null, imageUrl: null });
     this.renderBody = () => [
-      el('p', { text: 'Não achei uma moeda nesta página. Abra uma moeda na Axiom e o painel aparece sozinho.' }),
+      el('p', { text: 'Não achei uma moeda nesta página. Abra uma moeda na Axiom ou na DexScreener e o painel aparece sozinho.' }),
       el('p', { text: 'Já está numa moeda? Então copie o endereço abaixo e mande para quem mantém a extensão:' }),
       el('p', { class: 'chip', text: url }),
       el('button', { class: 'btn', type: 'button', text: 'Fechar', onClick: () => this.hide() }),

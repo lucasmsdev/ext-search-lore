@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Axiom Lore Finder",
-  "version": "0.1.0",
-  "description": "Abre uma memecoin na Axiom e recebe na hora um resumo da lore: origem, Twitter, narrativa e moedas parecidas em outras chains.",
+  "version": "0.2.0",
+  "description": "Abre uma memecoin na Axiom ou na DexScreener e recebe na hora um resumo da lore: origem, Twitter, narrativa e moedas parecidas.",
   "permissions": ["storage", "scripting"],
   "host_permissions": [
     "https://axiom.trade/*",
     "https://*.axiom.trade/*",
+    "https://dexscreener.com/*",
     "https://api.dexscreener.com/*",
     "https://frontend-api-v3.pump.fun/*",
     "https://api.fxtwitter.com/*",
@@ -18,13 +19,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://axiom.trade/*", "https://*.axiom.trade/*"],
+      "matches": ["https://axiom.trade/*", "https://*.axiom.trade/*", "https://dexscreener.com/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "Lore Finder: abrir painel (na Axiom) ou configurações"
+    "default_title": "Lore Finder: abrir painel (na Axiom/DexScreener) ou configurações"
   }
 }

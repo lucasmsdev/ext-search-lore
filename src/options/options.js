@@ -37,6 +37,7 @@ function validate(settings) {
 }
 
 async function init() {
+  document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
   fillSelect(form.model, MODEL_OPTIONS);
   fillSelect(form.effort, EFFORT_OPTIONS);
   const settings = await getSettings();
