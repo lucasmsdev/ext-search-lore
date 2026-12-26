@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-const MAX_TURNS = 6;
+const MAX_TURNS = { fast: 3, deep: 6 };
+
+// Quick summary: small model, little thinking, at most one search. Deep research uses the person's settings.
+const FAST_PROFILE = { model: 'claude-haiku-5-5', effort: 'low', maxWebSearches: 1, webFetch: false };
 const REPORT_TOOL_NAME = 'submit_lore_report';
 
 const CATEGORIES = [
@@ -89,6 +92,11 @@ Regras:
 - Escreva em português do Brasil, direto e sem jargão, com frases curtas.
 - Termine chamando a ferramenta ${REPORT_TOOL_NAME} uma única vez. Não escreva o relatório em texto.`;
 
+const FAST_RULES = `Modo rápido: a pessoa quer a resposta em poucos segundos.
+- Se os dados em <token_data> (descrição, X anexado, moedas parecidas) já explicam a lore, não pesquise: chame ${REPORT_TOOL_NAME} direto.
+- Faça no máximo uma busca, e só se não houver pista nenhuma nos dados.
+- Seja curto: tldr em uma frase, lore em até três frases, origin em uma frase.`;
+
 export class LoreError extends Error {}
 
 function buildUserPrompt(context) {
@@ -105,7 +113,7 @@ ${JSON.stringify(context, null, 2)}
 function requestOptions(settings) {
   const base = {
     model: settings.model,
-    max_tokens: 16000,
+    max_tokens: settings.webFetch ? 16000 : 8000,
     output_config: { effort: settings.effort },
   };
   // Haiku has no server-side refusal fallback; Opus/Sonnet fall back automatically on a policy decline.
@@ -170,7 +178,8 @@ function collectSearchActivity(content, searchedSources, onStep) {
   }
 }
 
-export async function researchLore({ context, settings, onStep }) {
+export async function researchLore({ context, settings: userSettings, mode = 'fast', onStep }) {
+  const settings = mode === 'fast' ? { ...userSettings, ...FAST_PROFILE } : { ...userSettings, webFetch: true };
   const client = new Anthropic({
     apiKey: settings.apiKey,
     dangerouslyAllowBrowser: true, // the key lives only in this browser's extension storage
@@ -179,18 +188,20 @@ export async function researchLore({ context, settings, onStep }) {
 
   const tools = [
     { type: 'web_search_20260318', name: 'web_search', max_uses: settings.maxWebSearches },
-    { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 3 },
+    settings.webFetch && { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 3 },
     REPORT_TOOL,
-  ];
+  ].filter(Boolean);
+  const system = mode === 'fast' ? `${SYSTEM_PROMPT}\n\n${FAST_RULES}` : SYSTEM_PROMPT;
   const messages = [{ role: 'user', content: buildUserPrompt(context) }];
   const usage = { inputTokens: 0, outputTokens: 0 };
   const searchedSources = [];
 
-  for (let turn = 0; turn < MAX_TURNS; turn += 1) {
-    onStep(turn === 0 ? 'IA pesquisando a lore…' : 'IA continuando a pesquisa…');
+  for (let turn = 0; turn < MAX_TURNS[mode]; turn += 1) {
+    if (turn === 0) onStep(mode === 'fast' ? 'IA resumindo a lore…' : 'IA pesquisando a lore a fundo…');
+    else onStep('IA continuando a pesquisa…');
     const response = await client.beta.messages.create({
       ...requestOptions(settings),
-      system: SYSTEM_PROMPT,
+      system,
       tools,
       messages,
     });

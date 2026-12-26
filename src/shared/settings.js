@@ -10,8 +10,14 @@ export const EFFORT_OPTIONS = [
   { id: 'high', label: 'Alto (mais completo)' },
 ];
 
+export const MODE_OPTIONS = [
+  { id: 'fast', label: 'Resumo rápido (5 a 15 segundos)' },
+  { id: 'deep', label: 'Pesquisa completa (30 a 90 segundos)' },
+];
+
 export const DEFAULT_SETTINGS = {
   apiKey: '',
+  mode: 'fast',
   model: 'claude-opus-5-5',
   effort: 'medium',
   autoRun: true,

@@ -17,27 +17,29 @@ export async function collectContext(page, onStep) {
   onStep('Buscando dados do token na DexScreener…');
   const token = await resolveToken(page);
 
-  onStep('Lendo descrição do criador (pump.fun)…');
-  const pumpFun = await getPumpFunCoin(guessSolanaMint(page, token));
+  const dexTwitterUrls = (token?.socials || []).filter((s) => s.type === 'twitter' || isTwitterUrl(s.url)).map((s) => s.url);
+  const nameHint = token?.name || page.titleHint?.name || null;
+  const symbolHint = token?.symbol || page.titleHint?.symbol || null;
 
-  const name = token?.name || pumpFun?.name || page.titleHint?.name || null;
-  const symbol = token?.symbol || pumpFun?.symbol || page.titleHint?.symbol || null;
+  onStep('Lendo o X anexado e procurando moedas parecidas…');
+  const [pumpFun, dexTwitter, relatedTokens] = await Promise.all([
+    getPumpFunCoin(guessSolanaMint(page, token)),
+    dexTwitterUrls.length ? describeTwitterLinks(dexTwitterUrls) : [],
+    nameHint || symbolHint
+      ? findRelatedTokens({ name: nameHint, symbol: symbolHint, tokenAddress: token?.tokenAddress || page.mintHint || page.address })
+      : [],
+  ]);
 
-  const apiTwitterUrls = [
-    ...(token?.socials || []).filter((s) => s.type === 'twitter' || isTwitterUrl(s.url)).map((s) => s.url),
-    pumpFun?.twitter,
-  ].filter(isTwitterUrl);
-  // Page links are only a fallback: Axiom's own UI also links to X.
-  const twitterUrls = apiTwitterUrls.length ? apiTwitterUrls : page.links?.twitter || [];
+  const name = nameHint || pumpFun?.name || null;
+  const symbol = symbolHint || pumpFun?.symbol || null;
 
-  onStep(twitterUrls.length ? 'Lendo o Twitter anexado…' : 'Nenhum Twitter anexado, seguindo…');
-  const twitter = twitterUrls.length ? await describeTwitterLinks(twitterUrls) : [];
-
-  onStep('Procurando moedas com o mesmo nome em outras chains…');
-  const relatedTokens =
-    name || symbol
-      ? await findRelatedTokens({ name, symbol, tokenAddress: token?.tokenAddress || page.mintHint || page.address })
-      : [];
+  // Without X links from DexScreener, fall back to pump.fun, then to links on the page (Axiom's own UI also links to X).
+  let twitter = dexTwitter;
+  if (!dexTwitterUrls.length) {
+    const fallbackUrls = [pumpFun?.twitter].filter(isTwitterUrl);
+    const urls = fallbackUrls.length ? fallbackUrls : page.links?.twitter || [];
+    twitter = urls.length ? await describeTwitterLinks(urls) : [];
+  }
 
   return {
     axiomUrl: page.url,

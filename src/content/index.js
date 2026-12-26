@@ -26,7 +26,7 @@ function closePort() {
   port = null;
 }
 
-function analyze({ force = false } = {}) {
+function analyze({ force = false, mode } = {}) {
   if (!currentPage || !extensionAlive()) return;
   closePort();
   analyzedKey = currentKey;
@@ -47,12 +47,13 @@ function analyze({ force = false } = {}) {
   activePort.onDisconnect.addListener(() => {
     if (port === activePort && panel.busy) panel.showError('A conexão com a extensão caiu. Tente de novo.');
   });
-  activePort.postMessage({ type: 'analyze', page, force });
+  activePort.postMessage({ type: 'analyze', page, force, mode });
 }
 
 const panel = new LorePanel({
   onRefresh: () => analyze({ force: true }),
   onRun: () => analyze(),
+  onDeep: () => analyze({ force: true, mode: 'deep' }),
   onOpenOptions: () => extensionAlive() && chrome.runtime.sendMessage({ type: 'open-options' }),
 });
 

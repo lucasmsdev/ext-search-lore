@@ -140,6 +140,7 @@ a:hover, a:focus-visible { text-decoration: underline; outline: none; }
   cursor: pointer;
 }
 .btn:hover, .btn:focus-visible { filter: brightness(1.15); outline: none; }
+.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--accent); }
 
 .footer { padding: 8px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
 

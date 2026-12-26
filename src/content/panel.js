@@ -68,8 +68,8 @@ function paragraphs(text) {
 }
 
 export class LorePanel {
-  constructor({ onRefresh, onRun, onOpenOptions }) {
-    this.handlers = { onRefresh, onRun, onOpenOptions };
+  constructor({ onRefresh, onRun, onDeep, onOpenOptions }) {
+    this.handlers = { onRefresh, onRun, onDeep, onOpenOptions };
     this.host = el('div', { id: 'axiom-lore-finder' });
     this.shadow = this.host.attachShadow({ mode: 'closed' });
     // A constructed stylesheet is not blocked by the site's Content-Security-Policy, unlike a <style> tag.
@@ -236,6 +236,15 @@ export class LorePanel {
         formatUsd(token.marketCap) && el('span', { class: 'chip' }, ['MC: ', el('b', { text: formatUsd(token.marketCap) })]),
       ]));
 
+      if (result.mode === 'fast') {
+        blocks.push(el('button', {
+          class: 'btn btn-secondary',
+          type: 'button',
+          text: 'Pesquisar a fundo (30 a 90 s)',
+          onClick: () => this.handlers.onDeep(),
+        }));
+      }
+
       if (report.isDerivative) {
         blocks.push(el('div', { class: 'alert', text: `Derivada / cópia de: ${report.derivativeOf || 'outra narrativa já tokenizada'}` }));
       }
@@ -268,7 +277,7 @@ export class LorePanel {
 
     const tokens = usage ? `${Math.round((usage.inputTokens + usage.outputTokens) / 1000)}k tokens` : null;
     const when = savedAt ? timeAgo(savedAt) : 'agora';
-    this.renderFooter = () => el('div', { class: 'footer', text: [fromCache ? `Do cache, ${when}` : 'Pesquisa nova', model, tokens].filter(Boolean).join(' · ') });
+    this.renderFooter = () => el('div', { class: 'footer', text: [result.mode === 'fast' ? 'Resumo rápido' : 'Pesquisa completa', fromCache ? `do cache, ${when}` : null, model, tokens].filter(Boolean).join(' · ') });
     this.render();
   }
 }
