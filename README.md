@@ -24,7 +24,8 @@ Sem pular entre Axiom, X, DexScreener e Google: abriu a moeda, a história já a
    - a lore completa e a origem (tweet, notícia, meme, pessoa);
    - categoria, força da narrativa e nível de confiança;
    - se é derivada/cópia, e de quê;
-   - quem está envolvido, red flags e fontes clicáveis.
+   - quem está envolvido: papel de cada um na lore, link do X, seguidores e idade da conta (contas com menos de 30 dias ganham um aviso);
+   - red flags e fontes clicáveis.
 
 O resultado fica em cache (12 h por padrão). Reabrir a mesma moeda não gasta créditos de novo. O botão ↻ força uma pesquisa nova.
 
@@ -58,6 +59,7 @@ Depois de cada mudança, clique em ↻ na extensão em `chrome://extensions`.
 - Abra uma moeda na Axiom ou na DexScreener: o painel aparece sozinho no canto inferior direito e começa a pesquisa.
 - Clique no ícone da extensão numa moeda para abrir o painel na hora (útil se você minimizou o painel ou desligou a pesquisa automática). Em outros sites, o ícone abre as configurações.
 - ↻ pesquisa de novo, ⚙ abre as configurações e – minimiza o painel.
+- Arraste o painel pelo topo, ou o botão minimizado, para qualquer lugar da tela. A posição fica salva. Clique duplo no topo do painel volta para o canto.
 - Se o painel disser "Não achei uma moeda nesta página", mande o endereço que ele mostra: é sinal de que a Axiom usa um formato de URL que a extensão ainda não reconhece.
 
 ### Conferir se está rodando

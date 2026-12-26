@@ -31,11 +31,32 @@ function keepAlive() {
   return () => clearInterval(timer);
 }
 
+// Adds the attached X profile to the people list, with followers and account age, so fresh accounts stand out.
+function withXProfiles(keyFigures, twitter) {
+  const profiles = twitter.filter((t) => t.kind === 'profile' && t.handle);
+  const figures = keyFigures.map((figure) => {
+    const profile = profiles.find((p) => p.handle.toLowerCase() === figure.xHandle.toLowerCase())?.profile;
+    return profile ? { ...figure, followers: profile.followers ?? null, joined: profile.joined || null } : figure;
+  });
+  for (const { handle, profile } of profiles) {
+    if (figures.some((f) => f.xHandle.toLowerCase() === handle.toLowerCase())) continue;
+    figures.unshift({
+      name: profile?.name || `@${handle}`,
+      role: 'Perfil do X anexado à moeda',
+      xHandle: handle,
+      followers: profile?.followers ?? null,
+      joined: profile?.joined || null,
+    });
+  }
+  return figures.slice(0, 6);
+}
+
 async function runJob(page, settings, mode, notifyStep) {
   const stopKeepAlive = keepAlive();
   try {
     const context = await collectContext(page, notifyStep);
     const { report, usage, model } = await researchLore({ context, settings, mode, onStep: notifyStep });
+    report.keyFigures = withXProfiles(report.keyFigures, context.twitter);
     const result = {
       mode,
       report,
@@ -49,7 +70,8 @@ async function runJob(page, settings, mode, notifyStep) {
         marketCap: context.token?.marketCap ?? null,
         pairCreatedAt: context.token?.pairCreatedAt || context.pumpFun?.createdAt || null,
       },
-      twitter: context.twitter.map(({ kind, url, handle }) => ({ kind, url, handle: handle || null })),
+      // Profiles are shown with the people involved; tweets and communities keep their own section.
+      twitter: context.twitter.filter((t) => t.kind !== 'profile').map(({ kind, url }) => ({ kind, url })),
       relatedTokens: context.relatedTokens.map((t) => ({
         name: t.name,
         symbol: t.symbol,
