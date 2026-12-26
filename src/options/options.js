@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, EFFORT_OPTIONS, MODEL_OPTIONS, getSettings, saveSettings } from '../shared/settings.js';
+import { DEFAULT_SETTINGS, EFFORT_OPTIONS, MODE_OPTIONS, MODEL_OPTIONS, getSettings, saveSettings } from '../shared/settings.js';
 
 const form = document.getElementById('settings-form');
 const statusEl = document.getElementById('status');
@@ -22,6 +22,7 @@ function readForm() {
   const data = new FormData(form);
   return {
     apiKey: String(data.get('apiKey') || '').trim(),
+    mode: MODE_OPTIONS.some((m) => m.id === data.get('mode')) ? data.get('mode') : DEFAULT_SETTINGS.mode,
     model: MODEL_OPTIONS.some((m) => m.id === data.get('model')) ? data.get('model') : DEFAULT_SETTINGS.model,
     effort: EFFORT_OPTIONS.some((e) => e.id === data.get('effort')) ? data.get('effort') : DEFAULT_SETTINGS.effort,
     maxWebSearches: clampInt(data.get('maxWebSearches'), 1, 10, DEFAULT_SETTINGS.maxWebSearches),
@@ -38,10 +39,12 @@ function validate(settings) {
 
 async function init() {
   document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
+  fillSelect(form.mode, MODE_OPTIONS);
   fillSelect(form.model, MODEL_OPTIONS);
   fillSelect(form.effort, EFFORT_OPTIONS);
   const settings = await getSettings();
   form.apiKey.value = settings.apiKey;
+  form.mode.value = settings.mode;
   form.model.value = settings.model;
   form.effort.value = settings.effort;
   form.maxWebSearches.value = settings.maxWebSearches;

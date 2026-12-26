@@ -1,4 +1,4 @@
-const DEFAULT_TIMEOUT_MS = 8000;
+const DEFAULT_TIMEOUT_MS = 5000;
 
 // Returns parsed JSON, or null on any network/HTTP/parse failure. Sources are best-effort.
 export async function fetchJson(url, { timeoutMs = DEFAULT_TIMEOUT_MS, headers = {} } = {}) {

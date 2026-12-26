@@ -59,6 +59,47 @@ function timeAgo(timestamp) {
   return `há ${Math.round(minutes / 60)} h`;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NEW_ACCOUNT_DAYS = 30;
+const EDGE_PX = 8;
+const DRAG_THRESHOLD_PX = 4;
+
+function formatCount(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
+function accountAge(joined) {
+  const time = joined ? new Date(joined).getTime() : NaN;
+  if (Number.isNaN(time)) return null;
+  const days = Math.floor((Date.now() - time) / DAY_MS);
+  const since = new Date(time).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+  return { since, isNew: days < NEW_ACCOUNT_DAYS, days };
+}
+
+// Old cached reports stored people as plain strings.
+function renderFigure(figure) {
+  const item = typeof figure === 'string' ? { name: figure, role: '', xHandle: '' } : figure;
+  const age = accountAge(item.joined);
+  const followers = formatCount(item.followers);
+  const stats = [followers && `${followers} seguidores`, age && `conta desde ${age.since}`].filter(Boolean).join(' · ');
+  const showHandle = item.xHandle && item.name.toLowerCase() !== `@${item.xHandle}`.toLowerCase();
+
+  return el('li', { class: 'figure' }, [
+    el('div', { class: 'figure-head' }, [
+      el('strong', { text: item.name }),
+      item.xHandle && safeLink(`https://x.com/${item.xHandle}`, showHandle ? `@${item.xHandle}` : 'ver no X'),
+    ]),
+    item.role && el('span', { class: 'figure-role', text: item.role }),
+    stats && el('small', { text: stats }),
+    age?.isNew && el('small', { class: 'figure-warn', text: `⚠ Conta criada há ${age.days} dias` }),
+  ]);
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
 function section(title, content) {
   return el('div', { class: 'section' }, [el('h3', { text: title }), content]);
 }
@@ -68,8 +109,8 @@ function paragraphs(text) {
 }
 
 export class LorePanel {
-  constructor({ onRefresh, onRun, onOpenOptions }) {
-    this.handlers = { onRefresh, onRun, onOpenOptions };
+  constructor({ onRefresh, onRun, onDeep, onOpenOptions }) {
+    this.handlers = { onRefresh, onRun, onDeep, onOpenOptions };
     this.host = el('div', { id: 'axiom-lore-finder' });
     this.shadow = this.host.attachShadow({ mode: 'closed' });
     // A constructed stylesheet is not blocked by the site's Content-Security-Policy, unlike a <style> tag.
@@ -84,8 +125,73 @@ export class LorePanel {
     this.header = { name: 'Carregando…', symbol: '', chain: null, imageUrl: null };
     this.renderBody = () => [];
     this.renderFooter = () => null;
+    // Top-left corner chosen by dragging; null keeps the default bottom-right corner.
+    this.position = null;
+    this.suppressClick = false;
     this.ready = chrome.storage.local.get(UI_STATE_KEY).then((stored) => {
       this.minimized = Boolean(stored[UI_STATE_KEY]?.minimized);
+      const position = stored[UI_STATE_KEY]?.position;
+      if (Number.isFinite(position?.left) && Number.isFinite(position?.top)) this.position = position;
+    });
+    window.addEventListener('resize', () => this.isVisible() && this.applyPosition());
+  }
+
+  saveUiState() {
+    chrome.storage.local.set({ [UI_STATE_KEY]: { minimized: this.minimized, position: this.position } });
+  }
+
+  // Keeps the panel fully on screen, also after it grows from the pill or the window shrinks.
+  applyPosition() {
+    const style = this.root.style;
+    if (!this.position) {
+      Object.assign(style, { left: '', top: '', right: '', bottom: '' });
+      return;
+    }
+    const rect = this.root.getBoundingClientRect();
+    const left = clamp(this.position.left, EDGE_PX, Math.max(EDGE_PX, window.innerWidth - rect.width - EDGE_PX));
+    const top = clamp(this.position.top, EDGE_PX, Math.max(EDGE_PX, window.innerHeight - rect.height - EDGE_PX));
+    Object.assign(style, { left: `${left}px`, top: `${top}px`, right: 'auto', bottom: 'auto' });
+  }
+
+  resetPosition() {
+    this.position = null;
+    this.applyPosition();
+    this.saveUiState();
+  }
+
+  // Window-level listeners: the panel re-renders while loading, which would drop element-level ones mid-drag.
+  makeDraggable(handle) {
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('.icon-btn')) return;
+      this.suppressClick = false;
+      const rect = this.root.getBoundingClientRect();
+      const start = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
+      let moved = false;
+
+      const onMove = (moveEvent) => {
+        const dx = moveEvent.clientX - start.x;
+        const dy = moveEvent.clientY - start.y;
+        if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        moved = true;
+        this.root.classList.add('dragging');
+        this.position = { left: start.left + dx, top: start.top + dy };
+        this.applyPosition();
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        this.root.classList.remove('dragging');
+        if (!moved) return;
+        // Store where it ended up after clamping, so it reopens in the same spot.
+        const end = this.root.getBoundingClientRect();
+        this.position = { left: Math.round(end.left), top: Math.round(end.top) };
+        this.suppressClick = true;
+        this.saveUiState();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -103,7 +209,7 @@ export class LorePanel {
 
   setMinimized(minimized) {
     this.minimized = minimized;
-    chrome.storage.local.set({ [UI_STATE_KEY]: { minimized } });
+    this.saveUiState();
     this.render();
   }
 
@@ -111,26 +217,45 @@ export class LorePanel {
     this.wantsVisible = true;
     this.mount();
     this.root.replaceChildren(this.minimized ? this.renderPill() : this.renderPanel());
+    this.applyPosition();
   }
 
   renderPill() {
     const label = this.header.symbol ? `Lore de $${this.header.symbol}` : 'Lore';
-    return el('button', { class: 'pill', type: 'button', 'aria-label': 'Abrir painel da lore', onClick: () => this.setMinimized(false) }, [
+    const pill = el('button', {
+      class: 'pill',
+      type: 'button',
+      title: 'Clique para abrir · arraste para mover',
+      'aria-label': 'Abrir painel da lore',
+      onClick: () => {
+        if (this.suppressClick) {
+          this.suppressClick = false;
+          return;
+        }
+        this.setMinimized(false);
+      },
+    }, [
       el('span', { class: this.busy ? 'dot busy' : 'dot' }),
       el('span', { text: label }),
     ]);
+    this.makeDraggable(pill);
+    return pill;
   }
 
   renderPanel() {
     const { name, symbol, chain, imageUrl } = this.header;
     const subtitle = [symbol && `$${symbol}`, CHAIN_LABELS[chain] || chain].filter(Boolean).join(' · ');
-    const header = el('div', { class: 'header' }, [
+    const header = el('div', { class: 'header', title: 'Arraste para mover · clique duplo volta para o canto' }, [
       this.renderAvatar(imageUrl, name),
       el('div', { class: 'title' }, [el('strong', { text: name }), el('span', { text: subtitle })]),
       el('button', { class: 'icon-btn', type: 'button', title: 'Pesquisar de novo', 'aria-label': 'Pesquisar de novo', text: '↻', onClick: () => this.handlers.onRefresh() }),
       el('button', { class: 'icon-btn', type: 'button', title: 'Configurações', 'aria-label': 'Configurações', text: '⚙', onClick: () => this.handlers.onOpenOptions() }),
       el('button', { class: 'icon-btn', type: 'button', title: 'Minimizar', 'aria-label': 'Minimizar', text: '–', onClick: () => this.setMinimized(true) }),
     ]);
+    this.makeDraggable(header);
+    header.addEventListener('dblclick', (event) => {
+      if (!event.target.closest('.icon-btn')) this.resetPosition();
+    });
     const body = el('div', { class: 'body', 'aria-live': 'polite' }, this.renderBody());
     return el('div', { class: 'panel' }, [header, body, this.renderFooter()]);
   }
@@ -236,13 +361,22 @@ export class LorePanel {
         formatUsd(token.marketCap) && el('span', { class: 'chip' }, ['MC: ', el('b', { text: formatUsd(token.marketCap) })]),
       ]));
 
+      if (result.mode === 'fast') {
+        blocks.push(el('button', {
+          class: 'btn btn-secondary',
+          type: 'button',
+          text: 'Pesquisar a fundo (30 a 90 s)',
+          onClick: () => this.handlers.onDeep(),
+        }));
+      }
+
       if (report.isDerivative) {
         blocks.push(el('div', { class: 'alert', text: `Derivada / cópia de: ${report.derivativeOf || 'outra narrativa já tokenizada'}` }));
       }
       if (report.lore) blocks.push(section('A lore', paragraphs(report.lore)));
       if (report.origin) blocks.push(section('Origem', el('p', { text: report.origin })));
       if (report.keyFigures.length) {
-        blocks.push(section('Quem está envolvido', el('div', { class: 'chips' }, report.keyFigures.map((f) => el('span', { class: 'chip', text: f })))));
+        blocks.push(section('Quem está envolvido', el('ul', { class: 'figures' }, report.keyFigures.map(renderFigure))));
       }
       if (report.redFlags.length) {
         blocks.push(section('Red flags', el('ul', { class: 'flags' }, report.redFlags.map((f) => el('li', { text: f })))));
@@ -268,7 +402,7 @@ export class LorePanel {
 
     const tokens = usage ? `${Math.round((usage.inputTokens + usage.outputTokens) / 1000)}k tokens` : null;
     const when = savedAt ? timeAgo(savedAt) : 'agora';
-    this.renderFooter = () => el('div', { class: 'footer', text: [fromCache ? `Do cache, ${when}` : 'Pesquisa nova', model, tokens].filter(Boolean).join(' · ') });
+    this.renderFooter = () => el('div', { class: 'footer', text: [result.mode === 'fast' ? 'Resumo rápido' : 'Pesquisa completa', fromCache ? `do cache, ${when}` : null, model, tokens].filter(Boolean).join(' · ') });
     this.render();
   }
 }
