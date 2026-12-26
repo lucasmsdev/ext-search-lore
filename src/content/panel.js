@@ -1,18 +1,5 @@
 import { PANEL_CSS } from './panel-styles.js';
 
-const CATEGORY_LABELS = {
-  celebrity: 'Celebridade',
-  political: 'Política',
-  animal: 'Animal',
-  ai_tech: 'IA / Tech',
-  news_event: 'Notícia / Evento',
-  internet_meme: 'Meme da internet',
-  community_cult: 'Comunidade / Cult',
-  derivative: 'Derivada',
-  other: 'Outro',
-  unknown: 'Indefinida',
-};
-const LEVEL_LABELS = { weak: 'Fraca', low: 'Baixa', medium: 'Média', strong: 'Forte', high: 'Alta' };
 const CHAIN_LABELS = { solana: 'Solana', bsc: 'BNB', base: 'Base', ethereum: 'Ethereum' };
 const UI_STATE_KEY = 'uiState';
 
@@ -363,13 +350,6 @@ export class LorePanel {
 
     this.renderBody = () => {
       const blocks = [el('div', { class: 'tldr', text: report.tldr })];
-
-      blocks.push(el('div', { class: 'chips' }, [
-        el('span', { class: 'chip' }, ['Tipo: ', el('b', { text: CATEGORY_LABELS[report.category] })]),
-        el('span', { class: 'chip' }, ['Narrativa: ', el('b', { text: LEVEL_LABELS[report.narrativeStrength] })]),
-        el('span', { class: 'chip' }, ['Confiança: ', el('b', { text: LEVEL_LABELS[report.confidence] })]),
-        formatUsd(token.marketCap) && el('span', { class: 'chip' }, ['MC: ', el('b', { text: formatUsd(token.marketCap) })]),
-      ]));
 
       if (result.mode === 'fast') {
         blocks.push(el('button', {

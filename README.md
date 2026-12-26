@@ -22,7 +22,6 @@ Sem pular entre Axiom, X, DexScreener e Google: abriu a moeda, a história já a
    Os dois entregam:
    - TL;DR em uma ou duas frases;
    - a lore completa e a origem (tweet, notícia, meme, pessoa);
-   - categoria, força da narrativa e nível de confiança;
    - se é derivada/cópia, e de quê;
    - quem está envolvido: papel de cada um na lore, link do X, seguidores e idade da conta (contas com menos de 30 dias ganham um aviso);
    - red flags e fontes clicáveis.
@@ -117,7 +116,7 @@ src/
     lore-agent.js        chamada ao Claude (web search + relatório estruturado)
     sources/             dexscreener.js, pumpfun.js, twitter.js
   content/               roda na página da Axiom
-    token-page.js        lê a URL e os links da página (Axiom e DexScreener)
+    token-page.js        lê a URL da moeda (Axiom e DexScreener)
     panel.js             painel flutuante (shadow DOM)
   options/               página de configurações
   shared/settings.js
@@ -129,6 +128,7 @@ scripts/build.mjs        bundle com esbuild → dist/
 - Descrição de token, tweets e sites são escritos por terceiros. O prompt manda a IA tratar tudo isso como dado, nunca como instrução.
 - O relatório é validado antes de aparecer na tela, todo texto é inserido como texto puro e só links `http(s)` viram clicáveis.
 - A página da Axiom não tem acesso à chave: o content script pede ao service worker só o que precisa para a interface.
+- A extensão não lê links do X da página: na Axiom e na DexScreener eles incluem o perfil de quem está logado. Só entra o X cadastrado da moeda (DexScreener ou pump.fun).
 
 ## Limitações conhecidas
 
