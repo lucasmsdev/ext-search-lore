@@ -66,7 +66,14 @@ Para distribuir:
 npm run zip
 ```
 
-Isso gera `axiom-lore-finder.zip`. A pessoa descompacta e carrega a pasta em `chrome://extensions` → **Carregar sem compactação**. Pode mandar o zip ou a pasta `dist/` sem medo: a sua chave fica guardada no seu navegador, não nos arquivos da extensão.
+Isso gera `axiom-lore-finder.zip` na pasta principal do projeto (ao lado de `package.json`, não dentro de `dist/`). Funciona no Windows, Mac e Linux.
+
+Quem recebe:
+1. Descompacta o zip numa pasta (no Windows: botão direito → **Extrair tudo**).
+2. Abre `chrome://extensions`, liga o **Modo do desenvolvedor** e clica em **Carregar sem compactação**.
+3. Escolhe a pasta extraída, a que tem o `manifest.json` dentro.
+
+Sem rodar comando: no Windows, clique com o botão direito na pasta `dist` → **Enviar para** → **Pasta compactada (zipada)**. O resultado é o mesmo. Pode mandar o zip ou a pasta `dist/` sem medo: a sua chave fica guardada no seu navegador, não nos arquivos da extensão.
 
 Usou a extensão num computador emprestado? Em configurações, clique em **Remover chave**.
 
