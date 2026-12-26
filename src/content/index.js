@@ -2,8 +2,8 @@ import { readTokenPage, pageKey } from './token-page.js';
 import { LorePanel } from './panel.js';
 
 const CHECK_INTERVAL_MS = 1000;
-// Axiom renders the token header after navigation; wait so the social links are in the DOM.
-const RENDER_DELAY_MS = 1500;
+// Short wait so page links can render; token data itself comes from DexScreener, not the DOM.
+const RENDER_DELAY_MS = 400;
 
 let currentKey = null;
 let currentPage = null;
@@ -39,6 +39,7 @@ function analyze({ force = false, mode } = {}) {
   activePort.onMessage.addListener((message) => {
     if (port !== activePort) return;
     if (message.type === 'step') panel.addStep(message.text);
+    if (message.type === 'preview') panel.showPreview(message.tldr);
     if (message.type === 'result') panel.showResult(message.result, message.fromCache);
     if (message.type === 'error' || message.type === 'needs-setup') analyzedKey = null;
     if (message.type === 'error') panel.showError(message.message);

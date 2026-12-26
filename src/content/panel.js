@@ -92,7 +92,7 @@ function renderFigure(figure) {
     ]),
     item.role && el('span', { class: 'figure-role', text: item.role }),
     stats && el('small', { text: stats }),
-    age?.isNew && el('small', { class: 'figure-warn', text: `⚠ Conta criada há ${age.days} dias` }),
+    age?.isNew && el('small', { class: 'figure-warn', text: `⚠ Conta criada ${age.days === 0 ? 'hoje' : age.days === 1 ? 'ontem' : `há ${age.days} dias`}` }),
   ]);
 }
 
@@ -285,14 +285,24 @@ export class LorePanel {
 
   showLoading(page) {
     this.busy = true;
+    this.preview = null;
     this.steps = ['Começando…'];
     this.setHeader({ name: page.titleHint?.symbol ? `$${page.titleHint.symbol}` : 'Pesquisando…', symbol: page.titleHint?.symbol || '', chain: page.chain, imageUrl: null });
     this.renderBody = () => [
+      this.preview && el('div', { class: 'tldr', text: this.preview }),
       el('ul', { class: 'steps' }, this.steps.map((step, i) =>
         el('li', {}, i === this.steps.length - 1 ? [el('span', { class: 'spinner', 'aria-hidden': 'true' }), step] : [step]),
       )),
     ];
     this.renderFooter = () => null;
+    this.render();
+  }
+
+  // The one-line summary arrives before the full report; show it right away.
+  showPreview(tldr) {
+    if (!this.busy || typeof tldr !== 'string' || !tldr.trim()) return;
+    this.preview = tldr.trim();
+    this.steps = [...this.steps.slice(-5), 'Completando o resumo…'];
     this.render();
   }
 

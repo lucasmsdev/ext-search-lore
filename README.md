@@ -16,7 +16,7 @@ Sem pular entre Axiom, X, DexScreener e Google: abriu a moeda, a história já a
    - link de comunidade → a IA pesquisa a comunidade pelo nome.
 4. **Procura moedas com o mesmo nome ou ticker em outras chains**, da mais antiga para a mais nova. Ajuda a saber se a moeda é a original ou uma cópia de narrativa.
 5. **Claude escreve o resumo da lore.** São dois modos:
-   - **Resumo rápido** (padrão, 5 a 15 s): Claude Haiku lê os dados acima e faz no máximo uma busca na web.
+   - **Resumo rápido** (padrão, cerca de 5 s): Claude Haiku resume só com os dados acima, sem buscar na web. O TL;DR aparece primeiro, enquanto o resto termina de chegar.
    - **Pesquisa completa** (30 a 90 s): o botão **Pesquisar a fundo** do painel usa o modelo das configurações, com web search e web fetch.
 
    Os dois entregam:
@@ -99,7 +99,7 @@ Usou a extensão num computador emprestado? Em configurações, clique em **Remo
 
 | Opção | Padrão | O que muda |
 |---|---|---|
-| Ao abrir uma moeda | Resumo rápido | Rápido (Haiku, 5 a 15 s) ou pesquisa completa direto (30 a 90 s) |
+| Ao abrir uma moeda | Resumo rápido | Rápido (Haiku, cerca de 5 s) ou pesquisa completa direto (30 a 90 s) |
 | Modelo (pesquisa completa) | Claude Opus 5.5 | Qualidade da análise x custo |
 | Profundidade (pesquisa completa) | Médio | Quanto a IA pensa antes de responder |
 | Máximo de buscas (pesquisa completa) | 5 | Limite de buscas na web por moeda |
