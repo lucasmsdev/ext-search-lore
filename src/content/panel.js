@@ -172,7 +172,7 @@ export class LorePanel {
     this.busy = false;
     this.setHeader({ name: 'Lore Finder', symbol: '', chain: null, imageUrl: null });
     this.renderBody = () => [
-      el('p', { text: 'Falta só colar sua chave da API da Anthropic para a pesquisa funcionar.' }),
+      el('p', { text: 'Falta só colar a sua própria chave da API da Anthropic. Leva 1 minuto e o uso fica na sua conta.' }),
       el('button', { class: 'btn', type: 'button', text: 'Configurar agora', onClick: () => this.handlers.onOpenOptions() }),
     ];
     this.renderFooter = () => null;

@@ -56,6 +56,20 @@ Depois de cada mudança, clique em ↻ na extensão em `chrome://extensions`.
 - Custo por moeda: tokens do modelo + US$ 0,01 por busca na web (máximo configurável, padrão 5).
 - Para gastar menos, use o Sonnet 5.5 ou o Haiku 5.5 e a profundidade "Baixo" nas configurações.
 
+## Compartilhando com outras pessoas
+
+A extensão não vem com nenhuma chave dentro. Quem instala vê a página de configurações logo de cara e precisa colar a própria chave da Anthropic; sem isso, o painel só mostra "Configurar agora". Cada pessoa paga pelo próprio uso, e a sua chave nunca sai do seu navegador.
+
+Para distribuir:
+
+```bash
+npm run zip
+```
+
+Isso gera `axiom-lore-finder.zip`. A pessoa descompacta e carrega a pasta em `chrome://extensions` → **Carregar sem compactação**. Pode mandar o zip ou a pasta `dist/` sem medo: a sua chave fica guardada no seu navegador, não nos arquivos da extensão.
+
+Usou a extensão num computador emprestado? Em configurações, clique em **Remover chave**.
+
 ## Configurações
 
 | Opção | Padrão | O que muda |

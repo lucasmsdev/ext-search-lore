@@ -78,6 +78,12 @@ document.getElementById('test-key').addEventListener('click', async () => {
   setStatus(response.ok ? `Chave funcionando com ${response.name}.` : response.message, response.ok ? 'ok' : 'error');
 });
 
+document.getElementById('remove-key').addEventListener('click', async () => {
+  await saveSettings({ apiKey: '' });
+  form.apiKey.value = '';
+  setStatus('Chave removida deste navegador. A extensão para de pesquisar até você colar uma nova.', 'ok');
+});
+
 document.getElementById('clear-cache').addEventListener('click', async () => {
   const response = await chrome.runtime.sendMessage({ type: 'clear-cache' });
   setStatus(`Cache limpo (${response.count} moedas).`, 'ok');
