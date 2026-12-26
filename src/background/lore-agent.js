@@ -147,6 +147,22 @@ function asStringList(value) {
 const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 
 // Older cached reports stored key figures as plain strings.
+// Every X handle that appears in the token's own data.
+function knownHandles(context) {
+  const text = JSON.stringify(context);
+  const handles = new Set();
+  for (const match of text.matchAll(/(?:@|(?:x|twitter)\.com\/|"handle":")([A-Za-z0-9_]{1,15})/gi)) {
+    handles.add(match[1].toLowerCase());
+  }
+  return handles;
+}
+
+// The quick summary has no web access, so a handle missing from the token data is not about this token.
+function keepKnownHandles(figures, context) {
+  const known = knownHandles(context);
+  return figures.filter((figure) => !figure.xHandle || known.has(figure.xHandle.toLowerCase()));
+}
+
 function normalizeKeyFigures(value) {
   if (!Array.isArray(value)) return [];
   return value
@@ -251,7 +267,9 @@ async function quickSummary({ context, settings, onStep, onPreview }) {
     }
   }
   const usage = { inputTokens: message.usage?.input_tokens || 0, outputTokens: message.usage?.output_tokens || 0 };
-  return { report: normalizeReport(input, []), usage, model: message.model };
+  const report = normalizeReport(input, []);
+  report.keyFigures = keepKnownHandles(report.keyFigures, context);
+  return { report, usage, model: message.model };
 }
 
 export async function researchLore({ context, settings, mode = 'fast', onStep, onPreview = () => {} }) {
